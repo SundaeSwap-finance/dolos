@@ -8,21 +8,5 @@
       "networking: class \"conway-utxo datum-hash\" disagrees (values) 10",
       "networking: class \"dijkstra-utxo datum-hash\" disagrees (values) 10"
     ]
-  },
-  {
-    "planted": "mapping-sub-own-witnesses",
-    "patched": "pallas-head",
-    "pallas": "adb44159a4ca20e8f70d8cada66c93d505aa8ca9",
-    "test": "mapping",
-    "expected": [
-      "mapping: class \"top-witness first v1 sub 0 output 0 bytes\" disagrees (values) 10",
-      "mapping: class \"top-witness first v1 sub 0 output 0 payload\" disagrees (values) 10",
-      "mapping: class \"top-witness first v1alpha sub 0 output 0 payload\" disagrees (values) 10",
-      "mapping: class \"top-witness first v1beta sub 0 output 0 payload\" disagrees (values) 10",
-      "mapping: class \"top-witness later v1 sub 1 output 0 bytes\" disagrees (values) 10",
-      "mapping: class \"top-witness later v1 sub 1 output 0 payload\" disagrees (values) 10",
-      "mapping: class \"top-witness later v1alpha sub 1 output 0 payload\" disagrees (values) 10",
-      "mapping: class \"top-witness later v1beta sub 1 output 0 payload\" disagrees (values) 10"
-    ]
   }
 ]

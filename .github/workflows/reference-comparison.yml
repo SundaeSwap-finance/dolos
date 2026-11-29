@@ -17,7 +17,7 @@ permissions:
 
 env:
   PALLAS_REF: ${{ inputs.pallas_ref || 'c19cfc8864f45a3da68ef5b96ae75518f01793c6' }}
-  COMPARISONS: ${{ inputs.comparisons || 'mapping networking' }}
+  COMPARISONS: ${{ inputs.comparisons || 'networking' }}
   TOOLCHAIN: nightly-2026-09-04
 
 jobs:

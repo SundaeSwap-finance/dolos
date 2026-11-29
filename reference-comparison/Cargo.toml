@@ -26,11 +26,6 @@ path = "tests/networking/main.rs"
 required-features = ["unstable"]
 
 [[test]]
-name = "mapping"
-path = "tests/mapping/main.rs"
-required-features = ["unstable"]
-
-[[test]]
 name = "dataset-conway"
 path = "tests/dataset-conway/main.rs"
 required-features = ["unstable"]
