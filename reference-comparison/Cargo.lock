@@ -2924,7 +2924,6 @@ dependencies = [
  "ledger-oracle-judge",
  "pallas",
  "pallas-codec",
- "pallas-crypto",
  "pallas-primitives",
  "serde_json",
  "sha2 0.10.9",

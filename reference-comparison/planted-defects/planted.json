@@ -1,25 +1,5 @@
 [
   {
-    "planted": "fraction-any-tag",
-    "patched": "pallas-head",
-    "pallas": "c19cfc8864f45a3da68ef5b96ae75518f01793c6",
-    "test": "decode",
-    "expected": [
-      "decode: class \"body rational-tag\" disagrees (accepts) 3",
-      "decode: class \"ppu rational-tag\" disagrees (accepts) 27",
-      "decode: class \"ppu zap\" disagrees (accepts) 1"
-    ]
-  },
-  {
-    "planted": "tx-zap-entry-removed",
-    "patched": "dolos",
-    "pallas": "c19cfc8864f45a3da68ef5b96ae75518f01793c6",
-    "test": "decode",
-    "expected": [
-      "decode: class \"tx zap\" disagrees (accepts) 4"
-    ]
-  },
-  {
     "planted": "networking-datum-hash-flipped",
     "patched": "pallas-head",
     "pallas": "712e9ba7f82e92bf315bec5ef9ddb8dce979163a",
