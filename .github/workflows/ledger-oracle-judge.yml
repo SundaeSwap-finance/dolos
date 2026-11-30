@@ -7,6 +7,7 @@ on:
       - Cargo.lock
       - Cargo.toml
       - .config/nextest.toml
+      - test_data/cardano-cbor-dataset
       - .github/workflows/ledger-oracle-judge.yml
   workflow_dispatch:
 
