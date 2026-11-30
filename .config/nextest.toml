@@ -6,11 +6,6 @@ small = { max-threads = "num-cpus" }
 medium = { max-threads = "num-cpus" }
 large = { max-threads = "num-cpus" }
 
-# The e2e daemon tests take their ports from a counter that starts again in each test process, so each runs alone.
-[[profile.default.overrides]]
-filter = 'binary_id(dolos::smoke) | binary_id(dolos::snapshot) | binary_id(dolos::sync)'
-threads-required = "num-test-threads"
-
 # The count of normalisation pairs read from the dataset shows in every run.
 [[profile.default.overrides]]
 filter = 'binary_id(ledger-oracle-judge::normalization) & test(=the_normalization_directory_holds_exactly_the_listed_pairs)'
