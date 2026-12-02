@@ -49,7 +49,8 @@ pub struct GenesisFile {
     /// Entries are signed. The proto-devnet file holds negative ones.
     pub plutus_v4_cost_model: Vec<i64>,
     pub ref_inputs_cost_per_datum_byte: u64,
-    pub ref_inputs_cost_per_multi_asset_policy: u64,
+    #[serde(alias = "refInputsCostPerMultiAssetPolicy")]
+    pub ref_inputs_cost_per_multi_asset_byte: u64,
     pub ref_script_cost_multiplier: f64,
     pub ref_script_cost_stride: u64,
 }

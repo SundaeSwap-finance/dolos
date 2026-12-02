@@ -812,7 +812,7 @@ fn map_cardano_genesis(genesis: &Genesis) -> Result<u5c::cardano::Genesis, Statu
         peras_quorum_threshold_safety_margin: dijkstra
             .map(|x| float_to_u5c_rational(x.peras_quorum_threshold_safety_margin as f32)),
         ref_inputs_cost_per_multi_asset_policy: dijkstra
-            .and_then(|x| u64_to_bigint(x.ref_inputs_cost_per_multi_asset_policy)),
+            .and_then(|x| u64_to_bigint(x.ref_inputs_cost_per_multi_asset_byte)),
         ref_inputs_cost_per_datum_byte: dijkstra
             .and_then(|x| u64_to_bigint(x.ref_inputs_cost_per_datum_byte)),
     })
@@ -1837,7 +1837,7 @@ mod tests {
             peras_target_committee_size: 401,
             peras_bootstrap_round: Some(17),
             peras_quorum_threshold_safety_margin: 0.125,
-            ref_inputs_cost_per_multi_asset_policy: 1003,
+            ref_inputs_cost_per_multi_asset_byte: 1003,
             ref_inputs_cost_per_datum_byte: 5,
             ..proto_devnet_dijkstra()
         });

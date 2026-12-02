@@ -66,7 +66,7 @@ fn every_parameter_of_the_node_genesis_is_read() {
         "a cost model entry is negative, so the entries are signed",
     );
     assert_eq!(file.ref_inputs_cost_per_datum_byte, 0);
-    assert_eq!(file.ref_inputs_cost_per_multi_asset_policy, 0);
+    assert_eq!(file.ref_inputs_cost_per_multi_asset_byte, 0);
     assert_eq!(file.ref_script_cost_multiplier, 1.2);
     assert_eq!(file.ref_script_cost_stride, 25_600);
 }
@@ -108,10 +108,38 @@ fn each_peras_and_reference_input_parameter_reaches_its_own_field() {
             file.peras_quorum_threshold_safety_margin,
             file.peras_target_committee_size,
             file.ref_inputs_cost_per_datum_byte,
-            file.ref_inputs_cost_per_multi_asset_policy,
+            file.ref_inputs_cost_per_multi_asset_byte,
         ),
         (Some(1), 2, 3.5, 4, 5.5, 6, 7, 8)
     );
+}
+
+/// The reference input cost per multi asset is read under both the name the
+/// node's file uses and the name the ledger now writes.
+#[test]
+fn the_reference_input_multi_asset_cost_is_read_under_either_name() {
+    let original = std::fs::read_to_string(proto_devnet_dijkstra_path()).unwrap();
+    let json: serde_json::Value = serde_json::from_str(&original).unwrap();
+    let old_name = "refInputsCostPerMultiAssetPolicy";
+    let new_name = "refInputsCostPerMultiAssetByte";
+
+    assert!(
+        json.get(old_name).is_some() && json.get(new_name).is_none(),
+        "the node's file does not name the parameter {old_name} alone",
+    );
+
+    for name in [old_name, new_name] {
+        let mut edited = json.clone();
+        edited.as_object_mut().unwrap().remove(old_name);
+        edited[name] = serde_json::json!(8);
+
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("dijkstra-genesis.json");
+        std::fs::write(&path, edited.to_string()).unwrap();
+        let file = dijkstra::from_file(&path).unwrap_or_else(|error| panic!("{name}: {error}"));
+
+        assert_eq!(file.ref_inputs_cost_per_multi_asset_byte, 8, "{name}");
+    }
 }
 
 /// A parameter the file names and this type does not model is refused,

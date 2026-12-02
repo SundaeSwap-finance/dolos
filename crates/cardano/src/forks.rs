@@ -300,7 +300,7 @@ pub fn into_dijkstra(previous: &PParamsSet, genesis: &Genesis) -> PParamsSet {
             dijkstra.peras_quorum_threshold_safety_margin,
         )))
         .with(Val::RefInputsCostPerMultiAssetPolicy(
-            dijkstra.ref_inputs_cost_per_multi_asset_policy,
+            dijkstra.ref_inputs_cost_per_multi_asset_byte,
         ))
         .with(Val::RefInputsCostPerDatumByte(
             dijkstra.ref_inputs_cost_per_datum_byte,
@@ -683,7 +683,7 @@ mod tests {
         file.peras_target_committee_size = 401;
         file.peras_bootstrap_round = Some(17);
         file.peras_quorum_threshold_safety_margin = 0.125;
-        file.ref_inputs_cost_per_multi_asset_policy = 1003;
+        file.ref_inputs_cost_per_multi_asset_byte = 1003;
         file.ref_inputs_cost_per_datum_byte = 5;
         let initial = from_byron_genesis(&genesis.byron);
 
