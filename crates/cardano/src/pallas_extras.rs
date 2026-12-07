@@ -942,15 +942,15 @@ mod real_pool_registration_tests {
     use super::*;
     use pallas::ledger::traverse::MultiEraBlock;
 
-    /// The block cut from the prototype chain at slot 86855 whose single
-    /// transaction registers a pool and fills the BLS key slot. Its provenance
-    /// entry is `pool_registration_with_bls_key`.
-    const BLOCK: &str = include_str!("../../../test_data/musashi-w36/pool-registration-bls.block");
+    /// The block cut from the w49 chain at slot 194519 whose two transactions
+    /// each register a pool and fill the BLS key slot. Its provenance entry is
+    /// `pool_registration_with_bls_key`.
+    const BLOCK: &str = include_str!("../../../test_data/musashi-w49/pool-registration-bls.block");
 
-    /// The two byte strings that block's key slot holds, read off the CBOR at
-    /// offset 1022 as a 96 byte string followed by a 48 byte one.
-    const PUBKEY: &str = "b0d04d6492c59fa7aae9354078c77adc8ba04db59982fe1a842b0356ac720846ea098aa1e93972c027ae10c8b91f30e30c541a6675e2feeeb177c60f6a67159eb5751666ea5875a4983bfea53fed819958bc530cc0ad884eeaf0b85e8f3a46a5";
-    const PROOF: &str = "a9964d2780f1fb6f7ba8553a89bfc4ddf831021ec051744b13dddfea412c7bd7314d65c1f276e22c114c523645af1854";
+    /// The two byte strings the first registration's key slot holds, read off
+    /// the CBOR as a 192 byte string followed by a 96 byte one.
+    const PUBKEY: &str = "09856891832e8cf11ca0535d9bd363d0da22ba418681baddb7252a97624ba9cfd350c122ec012952b769840d6fe04492095f8434c40d43ce6fbc91548f37ef69cef34425caea7798acbb47670b477062c980e4c93f5696dae2b211605c25430815da3a1c580c3806837d1d4a4614d4c8bc136f7272eb025c8ae137ce63679a9a50f64e6d4fc1dcb38746b16fe909889b117f3c51b3728565605166ab53b67f59a7b452c122bae24a453330f38c154fcc279b3703d052ddd333a6f6b309e20a49";
+    const PROOF: &str = "1435983f75539f12ce94d746a69ebc1d4872753af352f9650184d16ce58df558fac36768063ff96a9c5819ed3a07caae19ca477faaa7ebfbaa27f15db7f3156e6e1e5e16450d588900c650ecbaa93e7a5e1ca58408e441d13e891131a63b5619";
 
     fn registrations() -> Vec<MultiEraPoolRegistration> {
         let cbor = hex::decode(BLOCK.trim()).expect("the fixture is hex");
@@ -971,7 +971,7 @@ mod real_pool_registration_tests {
     fn the_key_a_real_pool_registration_wrote_reaches_a_consumer() {
         let read = registrations();
 
-        assert_eq!(read.len(), 1, "the fixture holds one pool registration");
+        assert_eq!(read.len(), 2, "the fixture holds two pool registrations");
 
         let carried = serde_json::to_value(&read[0]).expect("the read serializes");
 
@@ -1018,7 +1018,7 @@ mod real_pool_registration_tests {
             }
         }
 
-        assert_eq!(compared, 1, "the fixture holds one pool registration");
+        assert_eq!(compared, 2, "the fixture holds two pool registrations");
     }
 }
 

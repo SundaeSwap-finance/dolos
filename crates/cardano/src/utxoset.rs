@@ -1466,13 +1466,12 @@ mod tests {
 
     #[test]
     fn the_lookup_order_is_the_applied_order() {
-        let names = SUB_TRANSACTION_CASES
+        let blocks = SUB_TRANSACTION_CASES
             .iter()
-            .map(|case| case.0)
-            .chain(["ranking-announce-with-txs.block"]);
+            .map(|case| (case.0, musashi_block(case.0)))
+            .chain([("ranking-announce-with-txs.block", chaining_block())]);
 
-        for name in names {
-            let cbor = musashi_block(name);
+        for (name, cbor) in blocks {
             let block = MultiEraBlock::decode(&cbor).unwrap();
 
             let mut applied = vec![];
@@ -1494,11 +1493,10 @@ mod tests {
     }
 
     /// A Dijkstra ranking block whose transactions carry no sub transaction
-    /// creates one output per transaction on its wire and nothing under any
-    /// other key.
+    /// creates the outputs on its wire and nothing under any other key.
     #[test]
     fn a_block_with_no_sub_transaction_creates_only_its_own_outputs() {
-        let cbor = musashi_block("ranking-announce-with-txs.block");
+        let cbor = chaining_block();
         let block = MultiEraBlock::decode(&cbor).unwrap();
 
         let carried: usize = block
@@ -1521,8 +1519,8 @@ mod tests {
                 outputs,
                 delta.produced_utxo.len()
             ),
-            (0, 436, 436, 436),
-            "a block carrying no sub transaction creates one output per transaction on its wire"
+            (0, 68, 68, 68),
+            "a block carrying no sub transaction creates the outputs on its wire"
         );
     }
 }

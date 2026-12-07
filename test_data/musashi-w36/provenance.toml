@@ -1,41 +1,5 @@
 
 [[fixture]]
-name = "ranking-announce-with-txs"
-kind = "ranking_block_announcing_with_transactions"
-files = ["ranking-announce-with-txs.block"]
-chain_tag = "prototype-2026w36"
-network_magic = 164
-slot = 1202730
-block_hash = "2019145196aad7c71fb53ba34f5b02317f221628bbdfe7952cd69c8eefd709bb"
-transactions = 436
-bytes = 88542
-located_by = "header index rows where the announcement field is set and the block-fetch scan of slots 1200053 to 1220903 counted more than zero transactions"
-harvested_at = "2026-09-21T03:22:45Z"
-relay = "172.17.0.2:3001 (the musashi-node container on the box, node to node)"
-tool_rev = "pallas feat/leios-testnet-fixture-writer on 3c595fbdc4ad3c2cbc897b92ef880f1553d4cd61"
-node_image = "ghcr.io/input-output-hk/ouroboros-leios/cardano-node-testnet:prototype-2026w36 sha256:0df972de2193f9299af4df409fde2b7ea56188ddfe2c3b77aa661e23b226a566"
-tip_slot = 1221690
-tip_hash = "ee0c1dca1d018af692f7f9a9e12f323a1e576ca89d179bf60b7ec53ff3364261"
-
-[[fixture]]
-name = "pool-registration-bls"
-kind = "pool_registration_with_bls_key"
-files = ["pool-registration-bls.block"]
-chain_tag = "prototype-2026w36"
-network_magic = 164
-slot = 86855
-block_hash = "adb23531ebb61891912e6a4bdabcbaaa053223d2de342eedbaa9b6af4fb526f3"
-transactions = 1
-bytes = 1689
-located_by = "block-fetch scan of slots 85505 to 87492, certificate walk naming a pool registration whose bls key slot holds a key"
-harvested_at = "2026-09-21T03:22:45Z"
-relay = "172.17.0.2:3001 (the musashi-node container on the box, node to node)"
-tool_rev = "pallas feat/leios-testnet-fixture-writer on 3c595fbdc4ad3c2cbc897b92ef880f1553d4cd61"
-node_image = "ghcr.io/input-output-hk/ouroboros-leios/cardano-node-testnet:prototype-2026w36 sha256:0df972de2193f9299af4df409fde2b7ea56188ddfe2c3b77aa661e23b226a566"
-tip_slot = 1221690
-tip_hash = "ee0c1dca1d018af692f7f9a9e12f323a1e576ca89d179bf60b7ec53ff3364261"
-
-[[fixture]]
 name = "ranking-sub-transaction"
 kind = "ranking_block_with_sub_transaction"
 files = ["ranking-sub-transaction.block"]
