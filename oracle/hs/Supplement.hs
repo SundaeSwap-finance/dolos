@@ -403,7 +403,7 @@ calls =
     valueData = U.con (PV1.Map [(PV1.B "\170", PV1.Map [(PV1.B "\170", PV1.I 1)])])
     value = U.builtin PLC.UnValueData [valueData]
 
--- | Transactions that each reach a cell of the coverage table, with the verdict the ledger gives.
+-- | Transactions the Imp spec corpus lacks, each with the verdict the ledger gives.
 tableCells :: SpecWith (ImpInit (LedgerSpec E))
 tableCells = describe "table cells" $ do
   forM_ ([Top, Sub] :: [Level]) $ \level -> do

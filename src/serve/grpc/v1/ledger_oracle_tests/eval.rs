@@ -32,7 +32,7 @@ use pallas::ledger::validate::phase2::{
 use pallas::ledger::validate::utils::ContextFailure;
 use tonic::Request;
 
-use super::{coverage::builtin_member, purpose, tag_number, validate::Group};
+use super::{purpose, tag_number, validate::Group};
 
 /// The evaluator's answer for one transaction, with the builtins each redeemer
 /// called and what an EvalTx response says in its place.
@@ -465,7 +465,8 @@ impl AgreedCall {
 
     /// The cell of the builtin axis the call touches.
     pub(super) fn cell(&self) -> CellKey {
-        CellKey::new(Axis::Builtin, builtin_member(self.language, self.builtin))
+        let member = format!("{}.{:?}", self.language, self.builtin);
+        CellKey::new(Axis::Builtin, member)
     }
 }
 

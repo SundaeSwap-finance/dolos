@@ -6,7 +6,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::Deserialize;
 
 use crate::{
-    coverage::{Member, Reach},
     judgement::{
         Axis, CellKey, EntryPoint, Instrument, Judge, Outcome, Pass, Subject, Tally, Verdict,
     },
@@ -176,20 +175,6 @@ impl MutationTally {
         let on_held = |v: &Verdict| matches!(v.subject, Subject::Record(id) if held.contains(&id));
         let failing = failing.into_iter().filter(|v| !on_held(v)).collect();
         out.merge(Tally { passing, failing });
-    }
-
-    /// The coverage members of the mutation axis, each operator of the corpus
-    /// at each entry point, reached as `reach` gives for that entry point.
-    pub fn members(&self, reach: impl Fn(EntryPoint) -> Reach) -> Vec<Member> {
-        let reach = &reach;
-        let ops = self.counts.keys();
-        let members = ops.flat_map(|op| {
-            EntryPoint::every().into_iter().map(move |e| Member {
-                cell: cell(op, e),
-                reach: reach(e),
-            })
-        });
-        members.collect()
     }
 }
 
@@ -513,41 +498,6 @@ mod tests {
             [
                 "VERDICT judge=mutation entry=receive_tx record=selection cells= \
               outcome=disagree op=reorder_set made=2 compared=0"
-            ]
-        );
-    }
-
-    #[test]
-    fn each_operator_has_a_member_at_each_entry_point_reached_as_given() {
-        let mutations = MutationTally::new([&mutation("flip_guard"), &mutation("drop_witness")]);
-        let reach = |entry| match entry {
-            FETCH_BLOCK => Reach::Excluded {
-                reason: "r".into(),
-                command: "c".into(),
-            },
-            _ => Reach::Counted,
-        };
-        let members = mutations.members(reach);
-        let every = EntryPoint::every().len();
-        assert_eq!(members.len(), 2 * every);
-        assert_eq!(
-            members[0].cell.to_string(),
-            "mutation:drop_witness@receive_tx"
-        );
-        assert_eq!(
-            members[every].cell.to_string(),
-            "mutation:flip_guard@receive_tx"
-        );
-        let excluded: Vec<String> = members
-            .iter()
-            .filter(|m| m.reach != Reach::Counted)
-            .map(|m| m.cell.to_string())
-            .collect();
-        assert_eq!(
-            excluded,
-            [
-                "mutation:drop_witness@fetch_block:v1",
-                "mutation:flip_guard@fetch_block:v1"
             ]
         );
     }

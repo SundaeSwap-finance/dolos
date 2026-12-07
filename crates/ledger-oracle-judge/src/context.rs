@@ -8,7 +8,6 @@ use std::{
 
 use crate::{
     cbor::{self, Data},
-    coverage::{Member, Reach},
     eval::{parse_purpose, Level, Refusal, RowKey},
     judgement::{self, Axis, CellKey, Instrument, Judge, Verdict},
     manifest::ManifestError,
@@ -819,16 +818,6 @@ impl ContextTally {
     }
 }
 
-/// The members of the coverage table on the language axis, one for each Plutus
-/// language.
-pub fn language_members() -> Vec<Member> {
-    let member = |language: &Language| Member {
-        cell: CellKey::new(Axis::Language, language),
-        reach: Reach::Counted,
-    };
-    Language::ALL.iter().map(member).collect()
-}
-
 impl fmt::Display for ContextTally {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let join = |items: Vec<String>| items.join(",");
@@ -1320,18 +1309,6 @@ mod tests {
             ["Agree [] 1", "Known [] 1", "Agree [language:V3] 2"]
         );
         assert_eq!(out.by_judge()[&Judge::Context], 4);
-    }
-
-    #[test]
-    fn each_language_is_a_member_once() {
-        let members: Vec<String> = language_members()
-            .iter()
-            .map(|m| m.cell.to_string())
-            .collect();
-        assert_eq!(
-            members,
-            ["language:V1", "language:V2", "language:V3", "language:V4"]
-        );
     }
 
     #[test]

@@ -5,7 +5,6 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::{
     cbor::{tx_fields, CborError, Field},
-    coverage::{Member, Reach},
     judgement::{self, Axis, CellKey, EntryPoint, Instrument, Judge, Verdict},
     manifest::ManifestError,
     record::{LedgerOutcome, RecordId},
@@ -27,8 +26,7 @@ enum Side {
 }
 
 impl Side {
-    /// The coverage cell of the side of the rule Dolos answers with as
-    /// `answer`.
+    /// The cell of the side of the rule Dolos answers with as `answer`.
     fn cell(self, answer: &str) -> CellKey {
         let side = match self {
             Side::Refused => "refused",
@@ -46,18 +44,15 @@ pub enum Reads {
     Holding(BTreeSet<Field>),
 }
 
-/// What the table says of one rule, with how the oracle reaches the side Dolos
-/// refuses by it.
+/// What the table says of one rule.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Entry {
     Ruled {
         leaves: BTreeSet<String>,
         reads: Reads,
-        refused: Reach,
     },
     Unrepresentable {
         why: String,
-        reach: Reach,
     },
 }
 
@@ -104,27 +99,11 @@ fn reason(words: &str) -> Result<(&str, String), String> {
     }
 }
 
-/// Reads the exclusion that ends a row whose refusal no record can reach,
-/// `<reason> command: <command>`.
-fn exclusion(cell: &str) -> Result<Reach, String> {
-    let (reason, command) = cell
-        .split_once(" command: ")
-        .ok_or(format!("{cell} names no command"))?;
-    match (reason.trim(), command.trim()) {
-        ("", _) | (_, "") => Err(format!("{cell} gives no reason or no command")),
-        (reason, command) => Ok(Reach::Excluded {
-            reason: reason.to_string(),
-            command: command.to_string(),
-        }),
-    }
-}
-
-/// Reads one rule row after its answer, whose refused side the oracle reaches
-/// by `reach`.
-fn entry(cells: &[&str], reach: Reach) -> Result<Entry, String> {
+/// Reads one rule row after its answer.
+fn entry(cells: &[&str]) -> Result<Entry, String> {
     match cells {
         [unrepresentable] => match reason(unrepresentable)? {
-            ("unrepresentable", why) => Ok(Entry::Unrepresentable { why, reach }),
+            ("unrepresentable", why) => Ok(Entry::Unrepresentable { why }),
             (other, _) => Err(format!("expected unrepresentable, found {other}")),
         },
         [leaves, reads] => {
@@ -145,11 +124,7 @@ fn entry(cells: &[&str], reach: Reach) -> Result<Entry, String> {
                 ),
                 None => return Err(format!("expected reads, found {reads}")),
             };
-            Ok(Entry::Ruled {
-                leaves,
-                reads,
-                refused: reach,
-            })
+            Ok(Entry::Ruled { leaves, reads })
         }
         _ => Err("expected leaves and reads, or unrepresentable".to_string()),
     }
@@ -157,23 +132,14 @@ fn entry(cells: &[&str], reach: Reach) -> Result<Entry, String> {
 
 /// Reads the rule table, one `<answer> | leaves <L,...> | reads <every or
 /// fields>` row, `<answer> | unrepresentable because <why>` row or `known
-/// <record> | <answer> | <ledger answer>` row per line, a rule row ending `|
-/// excluded <reason> command: <command>` when no record can reach its refused
-/// side.
+/// <record> | <answer> | <ledger answer>` row per line.
 pub fn parse(file: &'static str, text: &str) -> Result<Rules, ManifestError> {
     let mut rules = Rules::default();
     let lines = text.lines().enumerate().map(|(i, l)| (i + 1, l.trim()));
     for (line, l) in lines.filter(|(_, l)| !l.is_empty()) {
         let error = |reason: String| ManifestError { file, line, reason };
-        let (row, reach) = match l.split_once(" | excluded ") {
-            Some((row, cell)) => (row, exclusion(cell).map_err(error)?),
-            None => (l, Reach::Counted),
-        };
-        let cells: Vec<&str> = row.split(" | ").map(str::trim).collect();
+        let cells: Vec<&str> = l.split(" | ").map(str::trim).collect();
         match cells.as_slice() {
-            [record, ..] if record.starts_with("known ") && reach != Reach::Counted => {
-                return Err(error(format!("{record} is excluded")));
-            }
             [record, dolos, ledger] if record.starts_with("known ") => {
                 let id: RecordId = record["known ".len()..].parse().map_err(error)?;
                 let known = KnownRule {
@@ -185,7 +151,7 @@ pub fn parse(file: &'static str, text: &str) -> Result<Rules, ManifestError> {
                 }
             }
             [answer, rest @ ..] => {
-                let entry = entry(rest, reach).map_err(error)?;
+                let entry = entry(rest).map_err(error)?;
                 if rules.entries.insert(answer.to_string(), entry).is_some() {
                     return Err(error(format!("{answer} listed twice")));
                 }
@@ -357,24 +323,6 @@ impl Rules {
         Ok(())
     }
 
-    /// The coverage members of the table, each side of each rule.
-    pub fn members(&self) -> Vec<Member> {
-        let mut members = Vec::new();
-        for (answer, entry) in &self.entries {
-            let sides = match entry {
-                Entry::Unrepresentable { reach, .. } => vec![(Side::Unrepresentable, reach)],
-                Entry::Ruled { refused, .. } => {
-                    vec![(Side::Refused, refused), (Side::Accepted, &Reach::Counted)]
-                }
-            };
-            members.extend(sides.into_iter().map(|(side, reach)| Member {
-                cell: side.cell(answer),
-                reach: reach.clone(),
-            }));
-        }
-        members
-    }
-
     /// The line of each known record, adding a verdict for each judged record
     /// to `out`, and a failing one for each known record the tally did not
     /// judge when `whole` says it covers every corpus.
@@ -428,7 +376,6 @@ impl Rules {
 mod tests {
     use super::*;
     use crate::{
-        coverage,
         record::{CorpusKind, FailurePath, NonEmpty},
         refusal::{DolosClass, RefusalClass},
     };
@@ -526,20 +473,8 @@ unsupported[witness fields] | unrepresentable because the native validator does 
         (lines, out.failing.iter().map(Verdict::to_string).collect())
     }
 
-    /// The coverage lines of the table's members over `tally`, each counted
-    /// side committed at `count`.
-    fn covered(rules: &Rules, tally: &RuleTally, count: usize) -> Vec<String> {
-        let mut out = judgement::Tally::default();
-        rules.report(tally, true, &mut out);
-        let members = rules.members();
-        let counted = members.iter().filter(|m| m.reach == Reach::Counted);
-        let committed = counted.map(|m| (m.cell.to_string(), count));
-        let counts = coverage::counts(&out);
-        coverage::table(&members, &committed.collect(), &counts, &mut out)
-    }
-
     #[test]
-    fn each_judged_record_counts_once_on_every_side_it_holds() {
+    fn each_judged_record_passes_once_with_every_side_it_holds() {
         let rules = rules(TABLE);
         let mut out = judgement::Tally::default();
         let (_, failing) = bar(&rules, &every_side(&rules), true);
@@ -548,9 +483,14 @@ unsupported[witness fields] | unrepresentable because the native validator does 
         let side = |answer: &str, side: &str| CellKey::new(Axis::Rule, format!("{answer}.{side}"));
         let fee = "refused[PostAlonzo(FeeBelowMin)]";
         let deposit = format!("refused[{DEPOSIT}]");
-        let entry = CellKey::new(Axis::Entry, EntryPoint::Instrument(Instrument::ReceiveTx));
+        let mut sides = BTreeMap::new();
+        for (passed, n) in out.passed(Judge::Rules) {
+            for cell in &passed.cells {
+                *sides.entry(cell.clone()).or_insert(0) += n;
+            }
+        }
         assert_eq!(
-            coverage::counts(&out),
+            sides,
             BTreeMap::from([
                 (side(fee, "refused"), 1),
                 (side(fee, "accepted"), 1),
@@ -558,25 +498,9 @@ unsupported[witness fields] | unrepresentable because the native validator does 
                 (side(&deposit, "refused"), 1),
                 (side(&deposit, "accepted"), 1),
                 (side("unsupported[witness fields]", "unrepresentable"), 1),
-                (entry, 5),
             ])
         );
         assert_eq!(out.by_judge(), BTreeMap::from([(Judge::Rules, 5)]));
-    }
-
-    #[test]
-    fn a_side_no_record_holds_is_a_gap_and_passes_at_a_committed_zero() {
-        let rules = rules(TABLE);
-        let lines = covered(&rules, &every_side(&rules), 0);
-        assert_eq!(lines.last().unwrap(), "coverage=PASS", "{lines:#?}");
-        assert!(lines.contains(&format!(
-            "COVERAGE rule:refused[{}].accepted records=0 committed=0 gap",
-            REFUND.replace(' ', "_")
-        )));
-        assert!(
-            !lines.iter().any(|l| l.contains(" excluded ")),
-            "{lines:#?}"
-        );
     }
 
     #[test]
@@ -652,22 +576,6 @@ unsupported[witness fields] | unrepresentable because the native validator does 
                  outcome=disagree dolos=unsupported[{LABEL}] ledger=accepted"
             )]
         );
-    }
-
-    #[test]
-    fn a_side_below_its_committed_count_fails_the_coverage_table() {
-        let rules = rules(TABLE);
-        let mut tally = RuleTally::default();
-        let fee = dolos("PostAlonzo(FeeBelowMin)");
-        judge(&rules, 1, &refused(&["FeeTooSmallUTxO"]), &fee, &mut tally);
-        let lines = covered(&rules, &tally, 1);
-        let last = lines.last().unwrap();
-        let failed: Vec<&str> = last
-            .trim_start_matches("coverage=FAIL ")
-            .split(',')
-            .collect();
-        assert!(failed.contains(&"rule:refused[PostAlonzo(FeeBelowMin)].accepted"));
-        assert!(!failed.contains(&"rule:refused[PostAlonzo(FeeBelowMin)].refused"));
     }
 
     #[test]
@@ -749,111 +657,6 @@ unsupported[witness fields] | unrepresentable because the native validator does 
             "refused[DepositIncorrectDELEG,ValueNotConservedUTxO]"
         );
         assert_eq!(ledger_answer(&LedgerOutcome::accepted_empty()), "accepted");
-    }
-
-    const EXCLUDED: &str = "\
-refused[PostAlonzo(FeeBelowMin)] | leaves FeeTooSmallUTxO | reads every | excluded no fee is low command: grep -n fee x.rs | head -1
-unsupported[witness fields] | unrepresentable because the native validator does not decode them | excluded every witness decodes command: grep -n witness y.rs
-refused[DijkstraInvalidMetadata] | leaves DecoderErrorDeserialiseFailure | reads top.aux,sub.aux
-";
-
-    /// The reach of each member of `rules`, by its cell.
-    fn reaches(rules: &Rules) -> BTreeMap<String, Reach> {
-        let members = rules.members().into_iter();
-        members.map(|m| (m.cell.to_string(), m.reach)).collect()
-    }
-
-    #[test]
-    fn a_row_without_an_exclusion_counts_every_side() {
-        let reaches = reaches(&rules(TABLE));
-        assert_eq!(reaches.len(), 9);
-        assert!(
-            reaches.values().all(|r| *r == Reach::Counted),
-            "{reaches:?}"
-        );
-    }
-
-    #[test]
-    fn an_exclusion_cell_excludes_the_refused_or_unrepresentable_side_with_its_command() {
-        let reaches = reaches(&rules(EXCLUDED));
-        let excluded = |reason: &str, command: &str| Reach::Excluded {
-            reason: reason.to_string(),
-            command: command.to_string(),
-        };
-        assert_eq!(
-            reaches,
-            BTreeMap::from([
-                (
-                    "rule:refused[PostAlonzo(FeeBelowMin)].refused".to_string(),
-                    excluded("no fee is low", "grep -n fee x.rs | head -1")
-                ),
-                (
-                    "rule:refused[PostAlonzo(FeeBelowMin)].accepted".to_string(),
-                    Reach::Counted
-                ),
-                (
-                    "rule:unsupported[witness_fields].unrepresentable".to_string(),
-                    excluded("every witness decodes", "grep -n witness y.rs")
-                ),
-                (
-                    "rule:refused[DijkstraInvalidMetadata].refused".to_string(),
-                    Reach::Counted
-                ),
-                (
-                    "rule:refused[DijkstraInvalidMetadata].accepted".to_string(),
-                    Reach::Counted
-                ),
-            ])
-        );
-    }
-
-    #[test]
-    fn a_record_on_an_excluded_side_fails_the_coverage_table_and_none_passes_it() {
-        let rules = rules(EXCLUDED);
-        let mut tally = RuleTally::default();
-        judge(
-            &rules,
-            1,
-            &LedgerOutcome::accepted_empty(),
-            &DolosVerdict::Accepted,
-            &mut tally,
-        );
-        let lines = covered(&rules, &tally, 0);
-        assert_eq!(lines.last().unwrap(), "coverage=PASS", "{lines:#?}");
-        assert!(lines.contains(
-            &"COVERAGE rule:refused[PostAlonzo(FeeBelowMin)].refused records=0 committed=none \
-              excluded no fee is low command: grep -n fee x.rs | head -1"
-                .to_string()
-        ));
-        let fee = dolos("PostAlonzo(FeeBelowMin)");
-        judge(&rules, 2, &refused(&["FeeTooSmallUTxO"]), &fee, &mut tally);
-        let witness = DolosVerdict::Unsupported("witness fields".to_string());
-        judge(
-            &rules,
-            3,
-            &refused(&["MissingTxMetadata"]),
-            &witness,
-            &mut tally,
-        );
-        let lines = covered(&rules, &tally, 0);
-        assert_eq!(
-            lines.last().unwrap(),
-            "coverage=FAIL rule:refused[PostAlonzo(FeeBelowMin)].refused,\
-             rule:unsupported[witness_fields].unrepresentable",
-            "{lines:#?}"
-        );
-    }
-
-    #[test]
-    fn an_exclusion_without_its_command_or_on_a_known_row_does_not_parse() {
-        let bare = "refused[PostAlonzo(FeeBelowMin)] | leaves FeeTooSmallUTxO | reads every | excluded no fee is low";
-        assert!(parse("phase1-rules.txt", bare).is_err());
-        let empty = "refused[PostAlonzo(FeeBelowMin)] | leaves FeeTooSmallUTxO | reads every | excluded no fee is low command: ";
-        assert!(parse("phase1-rules.txt", empty).is_err());
-        let known =
-            "known supp#1 | refused[A] | accepted | excluded no fee is low command: grep fee";
-        assert!(parse("phase1-rules.txt", known).is_err());
-        assert!(parse("phase1-rules.txt", EXCLUDED).is_ok());
     }
 
     #[test]

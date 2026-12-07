@@ -1,6 +1,5 @@
 //! Judges what Dolos validates and serves against ledger corpora.
 
-mod coverage;
 mod dijkstra_field;
 mod endorser;
 mod eval;
@@ -592,33 +591,17 @@ fn named_inputs(id: RecordId, record: &Record) -> BTreeSet<TxIn> {
         .collect()
 }
 
-/// The coverage cells of a record Dolos agreed on, the request shapes its bytes
-/// show when they decode, the transaction cells and the cells of the calls
-/// `calls` when the ledger accepted it, its leaves when the ledger refused it.
-fn agreeing_cells(id: RecordId, record: &Record, calls: &[AgreedCall]) -> Vec<CellKey> {
-    let shapes = coverage::shape_cells(&record.tx.0).unwrap_or_default();
-    let mut cells = agreeing_outcome_cells(id, record, calls);
-    cells.extend(shapes);
-    cells
-}
-
-/// The coverage cells of a record Dolos agreed on that its ledger outcome
-/// decides.
-fn agreeing_outcome_cells(id: RecordId, record: &Record, calls: &[AgreedCall]) -> Vec<CellKey> {
-    match &record.outcome {
-        LedgerOutcome::Accepted { .. } => {
-            let cells = coverage::cells_of_tx(&record.tx.0);
-            let mut cells = cells.unwrap_or_else(|e| panic!("TX {id} {e}"));
-            cells.extend(calls.iter().map(AgreedCall::cell));
-            cells.into_iter().collect()
-        }
-        LedgerOutcome::Refused { failure_names, .. } => {
-            let leaves = failure_names
-                .iter()
-                .map(|f| CellKey::new(Axis::Leaf, f.leaf));
-            leaves.collect::<BTreeSet<_>>().into_iter().collect()
-        }
-    }
+/// The cells of a record Dolos agreed on, the cells of the calls `calls` when
+/// the ledger accepted it and its leaves when the ledger refused it.
+fn agreeing_cells(record: &Record, calls: &[AgreedCall]) -> Vec<CellKey> {
+    let cells: BTreeSet<CellKey> = match &record.outcome {
+        LedgerOutcome::Accepted { .. } => calls.iter().map(AgreedCall::cell).collect(),
+        LedgerOutcome::Refused { failure_names, .. } => failure_names
+            .iter()
+            .map(|f| CellKey::new(Axis::Leaf, f.leaf))
+            .collect(),
+    };
+    cells.into_iter().collect()
 }
 
 /// Every output reference a record's transaction and sub transactions could
@@ -861,7 +844,7 @@ async fn validate_run<'r>(
             let known = manifests.known.get(&(Locus::Validation, id));
             let judgement = with_known(judgement, known);
             let cells = match &judgement {
-                Outcome::Pass(Pass::Agree) => agreeing_cells(id, record, &calls),
+                Outcome::Pass(Pass::Agree) => agreeing_cells(record, &calls),
                 _ => Vec::new(),
             };
             if let Outcome::Pass(Pass::Known { row, .. }) = &judgement {
@@ -2242,13 +2225,6 @@ async fn ledger_oracle() {
     for line in mutations.report(&mut verdicts) {
         println!("{line}");
     }
-    let members = coverage_members(&manifests, &mutations);
-    let committed = ledger_oracle_judge::coverage::committed();
-    let committed = committed.unwrap_or_else(|e| panic!("{e}"));
-    let counts = ledger_oracle_judge::coverage::counts(&verdicts);
-    for line in ledger_oracle_judge::coverage::table(&members, &committed, &counts, &mut verdicts) {
-        println!("{line}");
-    }
     conclude(&verdicts);
 }
 
@@ -2334,18 +2310,6 @@ fn conclude(verdicts: &judgement::Tally) {
     let result = verdicts.verdict();
     println!("{result}");
     assert!(matches!(result, RunVerdict::Pass { .. }));
-}
-
-/// The coverage members of the rule table of `manifests` and of the mutation
-/// axis of `mutations`.
-fn coverage_members(
-    manifests: &Manifests,
-    mutations: &MutationTally,
-) -> Vec<ledger_oracle_judge::coverage::Member> {
-    let mut members = coverage::members(&manifests.rules);
-    members.extend(mutations.members(|e| coverage::entry_reach(e, coverage::Records::Mutants)));
-    members.extend(dijkstra_field::members());
-    members
 }
 
 /// The records the kept runs of `corpus` hold.

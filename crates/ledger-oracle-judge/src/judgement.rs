@@ -83,7 +83,6 @@ named! {
         Submit = "submit",
         ApplyBlock = "apply-block",
         Cost = "cost",
-        Coverage = "coverage",
         Endorser = "endorser",
         Mutation = "mutation",
         DijkstraField = "dijkstra-field",
@@ -400,8 +399,7 @@ impl fmt::Display for Finding {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Verdict {
     pub judge: Judge,
-    /// The entry point the judge drove, none for a judge of the oracle's own
-    /// tables.
+    /// The entry point the judge drove.
     pub entry: Option<EntryPoint>,
     pub subject: Subject,
     pub cells: Vec<CellKey>,

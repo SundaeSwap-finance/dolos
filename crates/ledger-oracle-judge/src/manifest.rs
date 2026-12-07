@@ -5,7 +5,7 @@ use thiserror::Error;
 use crate::{
     judgement::Judge,
     record::{CorpusKind, RecordId, RecordedId, RecordedKind},
-    row::{coverage, Check, Row},
+    row::Row,
 };
 
 const EXPECTED: &str = include_str!("../../../test_data/ledger-oracle/expected-unsupported.txt");
@@ -30,15 +30,6 @@ pub enum Locus {
 }
 
 impl Locus {
-    /// The comparison the locus names.
-    pub fn check(self) -> Check {
-        match self {
-            Locus::Validation => Check::Validation,
-            Locus::AsOutput => Check::AsOutput,
-            Locus::Accounts => Check::Accounts,
-        }
-    }
-
     /// The judge of the comparison the locus names.
     pub fn judge(self) -> Judge {
         match self {
@@ -73,7 +64,7 @@ impl FromStr for Locus {
 }
 
 macro_rules! live_loci {
-    ($($locus:ident = $name:literal judged by $check:ident),* $(,)?) => {
+    ($($locus:ident = $name:literal),* $(,)?) => {
         /// The comparison against a live node a known disagreement shows in.
         #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
         pub enum LiveLocus {
@@ -83,13 +74,6 @@ macro_rules! live_loci {
         impl LiveLocus {
             /// Every live locus.
             pub const ALL: &'static [LiveLocus] = &[$(LiveLocus::$locus),*];
-
-            /// The comparison the locus names.
-            pub fn check(self) -> Check {
-                match self {
-                    $(LiveLocus::$locus => Check::$check),*
-                }
-            }
 
             /// The name the known list writes the locus as.
             pub fn name(self) -> &'static str {
@@ -102,11 +86,11 @@ macro_rules! live_loci {
 }
 
 live_loci! {
-    EraSummary = "era_summary" judged by EraSummary,
-    Params = "live_params" judged by LiveParams,
-    ChildAsOutput = "live_as_output" judged by LiveAsOutput,
-    Block = "live_block" judged by LiveBlock,
-    Utxo = "live_utxo" judged by LiveUtxo,
+    EraSummary = "era_summary",
+    Params = "live_params",
+    ChildAsOutput = "live_as_output",
+    Block = "live_block",
+    Utxo = "live_utxo",
 }
 
 impl fmt::Display for LiveLocus {
@@ -209,15 +193,7 @@ pub fn parse_known(file: &'static str, text: &str) -> Result<Known, ManifestErro
         let mut words = l.split(' ');
         let row: Row = words.next().unwrap_or_default().parse().map_err(error)?;
         let locus = words.next().ok_or(error("no locus".into()))?;
-        let judged = |check: Check, locus: &dyn fmt::Display| {
-            if coverage(row).checks().contains(&check) {
-                Ok(())
-            } else {
-                Err(error(format!("row {row} is not judged by {locus}")))
-            }
-        };
         if let Ok(live) = locus.parse::<LiveLocus>() {
-            judged(live.check(), &live)?;
             if words.next().is_some() {
                 return Err(error(format!("{live} takes no record")));
             }
@@ -227,7 +203,6 @@ pub fn parse_known(file: &'static str, text: &str) -> Result<Known, ManifestErro
             continue;
         }
         let locus: Locus = locus.parse().map_err(error)?;
-        judged(locus.check(), &locus)?;
         let mut ids = 0;
         for id in words {
             let id: RecordId = id.parse().map_err(error)?;
@@ -345,10 +320,6 @@ mod tests {
             "era_summary takes no record"
         );
         assert_eq!(
-            reason("S13 era_summary"),
-            "row S13 is not judged by era_summary"
-        );
-        assert_eq!(
             reason("S16 era_summary\nS16 era_summary"),
             "era_summary known twice"
         );
@@ -367,17 +338,9 @@ mod tests {
     }
 
     #[test]
-    fn a_known_row_names_a_catalog_row_its_locus_judges() {
+    fn a_known_row_names_a_catalog_row() {
         let reason = |text| parse_known("k", text).unwrap_err().reason;
         assert_eq!(reason("V99 validation supp#5"), "unknown row V99");
-        assert_eq!(
-            reason("S13 validation supp#5"),
-            "row S13 is not judged by validation"
-        );
-        assert_eq!(
-            reason("S13 accounts ic#551"),
-            "row S13 is not judged by accounts"
-        );
     }
 
     #[test]
@@ -386,8 +349,8 @@ mod tests {
         assert_eq!(known.records.len(), 1);
         let ((locus, id), row) = known.records.iter().next().unwrap();
         assert_eq!(
-            (locus.check(), id.to_string(), *row),
-            (Check::Accounts, "ic#551".to_string(), Row::S18)
+            (*locus, id.to_string(), *row),
+            (Locus::Accounts, "ic#551".to_string(), Row::S18)
         );
         assert_eq!(render_known(&known), "S18 accounts ic#551\n");
     }

@@ -5,7 +5,6 @@ use std::{collections::BTreeMap, fmt};
 
 use ledger_oracle_judge::{
     compare::ServedRoutes as _,
-    coverage::Member,
     judgement::{self, Axis, CellKey, EntryPoint, Judge, Outcome, Subject, Verdict},
     record::{CorpusKind, RecordId},
 };
@@ -113,9 +112,6 @@ macro_rules! fields {
         }
 
         impl $name {
-            /// The name of each field.
-            const NAMES: &'static [&'static str] = &[$(stringify!($field)),*];
-
             /// Each field of the served view against the ledger's, at `at`.
             fn compared(ledger: &Self, served: &Self, at: &str) -> Vec<Compared> {
                 vec![$(compare(at, stringify!($field), &ledger.$field, &served.$field)),*]
@@ -632,32 +628,11 @@ pub(super) fn judge(
     }
 }
 
-/// Each field path the judge compares, the block fields excluded since the
-/// oracle builds every block with none of them.
-pub(super) fn members() -> Vec<Member> {
-    let at = |prefix: &'static str, names: &'static [&'static str]| {
-        names.iter().map(move |name| format!("{prefix}.{name}"))
-    };
-    let counted = at("Tx", Own::NAMES)
-        .chain(at("Tx.common", Common::NAMES))
-        .chain(at("Tx.sub_transactions", Common::NAMES))
-        .map(|path| Member::counted(Axis::Field, path));
-    let reason = "the oracle builds every block with no announcement and no certificate";
-    let command = "rg -n 'leios_cert|eb_announcement|peras_certificate' \
-                   src/serve/grpc/v1/ledger_oracle_tests/validate.rs";
-    let excluded = at("Block.header", Header::NAMES)
-        .chain(at("Block.body", Body::NAMES))
-        .map(|path| Member::excluded(Axis::Field, path, reason, command));
-    counted.chain(excluded).collect()
-}
-
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeSet;
 
-    use ledger_oracle_judge::{
-        compare::OutputRoute, corpus, coverage::Reach, record::LedgerOutcome,
-    };
+    use ledger_oracle_judge::{compare::OutputRoute, corpus, record::LedgerOutcome};
     use pallas::ledger::traverse::{Era, MultiEraBlock, MultiEraTx};
 
     use super::*;
@@ -770,10 +745,6 @@ mod tests {
     fn unsetting_a_field_some_record_holds_disagrees_at_that_field_alone() {
         let records = records();
         let unsets = unsets();
-        let counted = members().into_iter().filter(|m| m.reach == Reach::Counted);
-        let counted: BTreeSet<String> = counted.map(|m| m.cell.member).collect();
-        let paths: BTreeSet<String> = unsets.iter().map(|(path, _)| path.clone()).collect();
-        assert_eq!((paths.len(), paths), (unsets.len(), counted));
         let mut unheld = BTreeSet::new();
         for (path, unset) in &unsets {
             let held = records.iter().find(|(_, bytes, served)| {
