@@ -63,16 +63,16 @@ pub(super) fn known() -> BTreeSet<String> {
 /// An empty store with the genesis, network magic and protocol version of the
 /// Musashi chain the fixture was taken from.
 fn musashi_genesis_domain() -> ToyDomain {
-    let genesis = test_data("musashi-ttl/genesis");
+    let genesis = test_data("ledger-oracle/replay-genesis");
     let genesis = Genesis::from_file_paths(
-        genesis.join("byron.json"),
-        genesis.join("shelley.json"),
-        genesis.join("alonzo.json"),
-        genesis.join("conway.json"),
-        Some(12),
+        genesis.join("byron-genesis.json"),
+        genesis.join("shelley-genesis.json"),
+        genesis.join("alonzo-genesis.json"),
+        genesis.join("conway-genesis.json"),
+        Some(11),
     )
     .unwrap()
-    .with_dijkstra(genesis.join("dijkstra.json"))
+    .with_dijkstra(genesis.join("dijkstra-genesis.json"))
     .unwrap();
     let config = CardanoConfig {
         magic: Some(164),
