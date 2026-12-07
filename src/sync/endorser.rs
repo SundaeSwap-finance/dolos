@@ -115,25 +115,25 @@ mod tests {
 
     fn announcing() -> Vec<u8> {
         hex_bytes(include_str!(
-            "../../test_data/musashi-w36/ranking-announce-with-txs.block"
+            "../../test_data/musashi-w49/ranking-announce-with-txs.block"
         ))
     }
 
     fn certifying() -> Vec<u8> {
         hex_bytes(include_str!(
-            "../../test_data/musashi-w36/ranking-announce-quiet.block"
+            "../../test_data/musashi-w49/ranking-announce-quiet.block"
         ))
     }
 
     fn unrelated() -> Vec<u8> {
         hex_bytes(include_str!(
-            "../../test_data/musashi-w36/epoch-boundary-before.block"
+            "../../test_data/musashi-w49/epoch-boundary-before.block"
         ))
     }
 
     fn certifies_nothing() -> Vec<u8> {
         hex_bytes(include_str!(
-            "../../test_data/musashi-w36/epoch-boundary-after.block"
+            "../../test_data/musashi-w49/epoch-boundary-after.block"
         ))
     }
 
@@ -447,8 +447,8 @@ mod tests {
     }
 
     /// A certifying header whose parent announced nothing is refused. No
-    /// fixture certifies after such a parent, so the first header of epoch 56
-    /// is rewritten to certify after the last block of epoch 55.
+    /// fixture certifies after such a parent, so the first header of epoch 10
+    /// is rewritten to certify after the last block of epoch 9.
     #[test]
     fn a_certificate_after_a_parent_that_announced_nothing_is_refused() {
         let parent = header_cbor(&unrelated());
@@ -470,7 +470,7 @@ mod tests {
         );
 
         match certification(Some(&parent), &child) {
-            Err(Error::CertifiesNothing { slot }) => assert_eq!(slot, 1_209_609),
+            Err(Error::CertifiesNothing { slot }) => assert_eq!(slot, 216_009),
             other => panic!("wrong answer: {other:?}"),
         }
     }

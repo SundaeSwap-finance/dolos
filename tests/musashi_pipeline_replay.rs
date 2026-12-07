@@ -6,7 +6,7 @@
 //! that block spends.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 
 use dolos_core::{
@@ -18,11 +18,13 @@ use dolos_core::{
 use dolos_testing::toy_domain::ToyDomain;
 use pallas::codec::minicbor;
 use pallas::crypto::hash::{Hash, Hasher};
+use pallas::ledger::addresses::{Address, ShelleyAddress, ShelleyDelegationPart};
 use pallas::ledger::primitives::dijkstra;
 use pallas::ledger::traverse::{MultiEraBlock, MultiEraTx};
 use serde::Deserialize;
 
-const DIR: &str = "test_data/musashi-w36";
+const DIR: &str = "test_data/musashi-w49";
+const W36_DIR: &str = "test_data/musashi-w36";
 const W42_DIR: &str = "test_data/leios-rc-2026w42";
 const PROVENANCE: &str = "provenance.toml";
 const NETWORK_MAGIC: u64 = 164;
@@ -33,7 +35,7 @@ const FORCED_PROTOCOL: usize = 11;
 
 /// The number of fixture entries carrying a block. A fixture added to the
 /// directory is replayed or this count fails.
-const BLOCK_FIXTURES: usize = 10;
+const BLOCK_FIXTURES: usize = 7;
 
 #[derive(Deserialize)]
 struct Provenance {
@@ -50,23 +52,36 @@ struct Fixture {
     transactions: usize,
 }
 
-fn dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join(DIR)
-}
-
-fn provenance() -> Provenance {
-    let path = dir().join(PROVENANCE);
+fn provenance(dir: &Path) -> Provenance {
+    let path = dir.join(PROVENANCE);
     let text = std::fs::read_to_string(&path)
         .unwrap_or_else(|e| panic!("{} is unreadable: {e}", path.display()));
     toml::from_str(&text).unwrap_or_else(|e| panic!("{} does not parse: {e}", path.display()))
 }
 
-/// Every entry whose single file is a block, with that file's bytes, in slot
-/// order.
+/// Every w49 entry whose single file is a block, with that file's bytes, in
+/// slot order.
 fn block_fixtures() -> Vec<(Fixture, Vec<u8>)> {
+    block_fixtures_in(DIR)
+}
+
+/// Every w49 block fixture, then each w36 block fixture that lists a sub
+/// transaction.
+fn every_block_fixture() -> Vec<(Fixture, Vec<u8>)> {
+    let w36 = block_fixtures_in(W36_DIR)
+        .into_iter()
+        .filter(|(_, cbor)| !sub_transactions(&MultiEraBlock::decode(cbor).unwrap()).is_empty());
+
+    block_fixtures().into_iter().chain(w36).collect()
+}
+
+/// Every entry of a directory whose single file is a block, with that file's
+/// bytes, in slot order.
+fn block_fixtures_in(dir: &str) -> Vec<(Fixture, Vec<u8>)> {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join(dir);
     let mut out = vec![];
 
-    for entry in provenance().fixture {
+    for entry in provenance(&dir).fixture {
         let blocks: Vec<&String> = entry
             .files
             .iter()
@@ -84,7 +99,7 @@ fn block_fixtures() -> Vec<(Fixture, Vec<u8>)> {
             entry.name
         );
 
-        let bytes = read_hex(&dir().join(blocks[0]));
+        let bytes = read_hex(&dir.join(blocks[0]));
 
         out.push((entry, bytes));
     }
@@ -274,25 +289,44 @@ fn tx_hashes(block: &MultiEraBlock) -> Vec<Hash<32>> {
 /// The outputs the block spends and does not make itself, each carrying a body
 /// the store can decode.
 ///
-/// One output of the block stands in for every external body. What is asserted
-/// here is which refs exist and what the block's own outputs decode to, so an
-/// external body only has to be a readable output of the block's era.
+/// One output paying the first Shelley payment credential of the block, with no
+/// stake credential, stands in for every external body. What is asserted here
+/// is which refs exist and what the block's own outputs decode to, so an
+/// external body only has to be a readable output whose spend moves no stake
+/// the seeded store has no account for.
 fn external_inputs(block: &MultiEraBlock) -> HashMap<TxoRef, Arc<EraCbor>> {
     let mut seeds = HashMap::new();
 
     let txs = block.txs();
 
-    let Some(first) = txs.first() else {
+    if txs.is_empty() {
         return seeds;
-    };
+    }
 
-    let outputs = first.produces();
+    let (payment, coin) = txs
+        .iter()
+        .flat_map(|tx| tx.produces())
+        .find_map(|(_, output)| match output.address() {
+            Ok(Address::Shelley(address)) => Some((address, output.value().coin())),
+            _ => None,
+        })
+        .expect("a block with transactions makes an output to a Shelley address");
 
-    let Some((_, sample)) = outputs.first() else {
-        return seeds;
-    };
+    let address = ShelleyAddress::new(
+        payment.network(),
+        payment.payment().clone(),
+        ShelleyDelegationPart::Null,
+    )
+    .to_vec();
 
-    let sample = sample.encode();
+    let mut sample = Vec::new();
+    minicbor::Encoder::new(&mut sample)
+        .map(2)
+        .and_then(|e| e.u8(0))
+        .and_then(|e| e.bytes(&address))
+        .and_then(|e| e.u8(1))
+        .and_then(|e| e.u64(coin))
+        .expect("a map of an address and a coin encodes");
     let made_here: HashSet<TxoRef> = produced(block).into_iter().map(|(r, _)| r).collect();
 
     for key in consumed(block) {
@@ -431,8 +465,9 @@ fn expected_after(before: &HashSet<TxoRef>, block: &MultiEraBlock) -> HashSet<Tx
     expected
 }
 
-/// After the replay the store holds every output the block makes, byte for
-/// byte, holds no output the block spends, and holds nothing else. The set is
+/// After the replay the store holds every output the block makes and does not
+/// spend, byte for byte, holds no output the block spends, and holds nothing
+/// else. The set is
 /// compared whole against what the store held before the block with the
 /// block's own outputs added and its own inputs removed, so a block with no
 /// transaction leaves the set as it was.
@@ -447,6 +482,20 @@ fn every_harvested_block_makes_its_outputs_and_spends_its_inputs() {
     );
 
     for (entry, cbor) in &fixtures {
+        let recorded = entry
+            .block_hash
+            .clone()
+            .unwrap_or_else(|| panic!("{} records no block hash", entry.name));
+
+        assert_eq!(
+            MultiEraBlock::decode(cbor).unwrap().hash().to_string(),
+            recorded,
+            "{} does not hash to the hash it records",
+            entry.name
+        );
+    }
+
+    for (entry, cbor) in &every_block_fixture() {
         assert_eq!(
             entry.network_magic, NETWORK_MAGIC,
             "{} carries another network magic",
@@ -462,18 +511,6 @@ fn every_harvested_block_makes_its_outputs_and_spends_its_inputs() {
             entry.name
         );
 
-        let recorded = entry
-            .block_hash
-            .clone()
-            .unwrap_or_else(|| panic!("{} records no block hash", entry.name));
-
-        assert_eq!(
-            block.hash().to_string(),
-            recorded,
-            "{} does not hash to the hash it records",
-            entry.name
-        );
-
         assert_no_forward_reference(entry, &block);
 
         let replayed = replay(&entry.name, cbor, true);
@@ -485,7 +522,13 @@ fn every_harvested_block_makes_its_outputs_and_spends_its_inputs() {
             entry.name
         );
 
+        let spent: HashSet<TxoRef> = consumed(&block).into_iter().collect();
+
         for (key, bytes) in produced(&block) {
+            if spent.contains(&key) {
+                continue;
+            }
+
             assert_eq!(
                 replayed.bodies.get(&key),
                 Some(&bytes),
@@ -515,7 +558,7 @@ fn every_transaction_of_every_harvested_block_is_served_at_its_own_slot() {
     let mut with_transactions = 0;
     let mut sub_hashes = 0;
 
-    for (entry, cbor) in &fixtures {
+    for (entry, cbor) in &every_block_fixture() {
         let block = MultiEraBlock::decode(cbor).unwrap();
         let hashes = tx_hashes(&block);
 
@@ -577,7 +620,7 @@ fn the_lenient_rule_changes_nothing_for_the_harvested_blocks() {
         "the directory records another number of blocks"
     );
 
-    for (entry, cbor) in &fixtures {
+    for (entry, cbor) in &every_block_fixture() {
         let lenient = replay(&entry.name, cbor, true);
         let strict = replay(&entry.name, cbor, false);
 
@@ -658,7 +701,7 @@ fn every_lookup_by_hash_finds_each_sub_transaction() {
     let runtime = tokio::runtime::Runtime::new().unwrap();
     let mut sub_probes = 0;
 
-    for (entry, cbor) in &block_fixtures() {
+    for (entry, cbor) in &every_block_fixture() {
         let block = MultiEraBlock::decode(cbor).unwrap();
         let probes = probes(&block);
 
@@ -761,7 +804,7 @@ fn every_lookup_by_hash_finds_each_sub_transaction() {
 fn a_sub_transaction_answer_keeps_the_verdict_it_was_given() {
     let mut answers = vec![];
 
-    for (_, harvested) in &block_fixtures() {
+    for (_, harvested) in &every_block_fixture() {
         if sub_transactions(&MultiEraBlock::decode(harvested).unwrap()).is_empty() {
             continue;
         }
@@ -795,7 +838,7 @@ fn a_sub_transaction_answer_keeps_the_verdict_it_was_given() {
 fn a_sub_transaction_answer_past_the_list_is_refused() {
     let mut answers = vec![];
 
-    for (_, cbor) in &block_fixtures() {
+    for (_, cbor) in &every_block_fixture() {
         let block = MultiEraBlock::decode(cbor).unwrap();
 
         for (_, top, position, sub) in sub_transactions(&block) {
@@ -853,7 +896,7 @@ fn a_sub_transaction_is_looked_up_with_the_verdict_on_its_parent() {
     let mut answers = vec![];
     let mut past_the_first = 0;
 
-    let blocks = block_fixtures()
+    let blocks = every_block_fixture()
         .into_iter()
         .map(|(entry, bytes)| (entry.name, bytes))
         .chain(w42_blocks());
@@ -926,7 +969,7 @@ fn minibf_serves_each_sub_transaction_by_its_own_hash() {
     let runtime = tokio::runtime::Runtime::new().unwrap();
     let mut sub_probes = 0;
 
-    for (entry, cbor) in &block_fixtures() {
+    for (entry, cbor) in &every_block_fixture() {
         let block = MultiEraBlock::decode(cbor).unwrap();
         let subs = sub_transactions(&block).len();
 
@@ -1033,7 +1076,7 @@ fn minibf_address_routes_count_each_sub_transaction() {
     let runtime = tokio::runtime::Runtime::new().unwrap();
     let mut addresses = 0;
 
-    for (entry, cbor) in &block_fixtures() {
+    for (entry, cbor) in &every_block_fixture() {
         let block = MultiEraBlock::decode(cbor).unwrap();
         let subs = sub_transactions(&block);
 
@@ -1140,7 +1183,7 @@ fn minibf_block_routes_count_each_sub_transaction() {
     let runtime = tokio::runtime::Runtime::new().unwrap();
     let mut blocks = (0, 0);
 
-    for (entry, cbor) in &block_fixtures() {
+    for (entry, cbor) in &every_block_fixture() {
         let block = MultiEraBlock::decode(cbor).unwrap();
         let subs = sub_transactions(&block);
 
@@ -1240,7 +1283,7 @@ fn the_spender_of_a_sub_transaction_input_is_that_sub_transaction() {
     let runtime = tokio::runtime::Runtime::new().unwrap();
     let mut spent = (0, 0);
 
-    for (entry, cbor) in &block_fixtures() {
+    for (entry, cbor) in &every_block_fixture() {
         let block = MultiEraBlock::decode(cbor).unwrap();
         let body = match block.as_dijkstra() {
             Some(body) => body,
@@ -1320,7 +1363,7 @@ fn the_spender_of_a_sub_transaction_input_is_that_sub_transaction() {
 
 /// The fixture's block, by its name.
 fn block_fixture(name: &str) -> Vec<u8> {
-    block_fixtures()
+    every_block_fixture()
         .into_iter()
         .find(|(entry, _)| entry.name == name)
         .unwrap_or_else(|| panic!("no block fixture is named {name}"))

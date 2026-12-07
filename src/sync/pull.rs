@@ -686,13 +686,13 @@ mod tests {
 
     fn announce_with_txs() -> Vec<u8> {
         block(include_str!(
-            "../../test_data/musashi-w36/ranking-announce-with-txs.block"
+            "../../test_data/musashi-w49/ranking-announce-with-txs.block"
         ))
     }
 
     fn announce_quiet() -> Vec<u8> {
         block(include_str!(
-            "../../test_data/musashi-w36/ranking-announce-quiet.block"
+            "../../test_data/musashi-w49/ranking-announce-quiet.block"
         ))
     }
 
@@ -738,18 +738,18 @@ mod tests {
         assert_eq!(leios_fields(&pre_leios()), (None, false));
     }
 
-    /// Slot 1209593, the parent of the next fixture, neither announcing nor
+    /// Slot 215986, the parent of the next fixture, neither announcing nor
     /// certifying.
     fn epoch_before() -> Vec<u8> {
         block(include_str!(
-            "../../test_data/musashi-w36/epoch-boundary-before.block"
+            "../../test_data/musashi-w49/epoch-boundary-before.block"
         ))
     }
 
-    /// Slot 1209609, neither announcing nor certifying.
+    /// Slot 216009, neither announcing nor certifying.
     fn epoch_after() -> Vec<u8> {
         block(include_str!(
-            "../../test_data/musashi-w36/epoch-boundary-after.block"
+            "../../test_data/musashi-w49/epoch-boundary-after.block"
         ))
     }
 
@@ -791,7 +791,7 @@ mod tests {
         assert_eq!(certified, None);
 
         let mut payloads = PendingPayloads::default();
-        assert!(!record_certification(&mut payloads, 1_209_609, certified));
+        assert!(!record_certification(&mut payloads, 216_009, certified));
         assert!(payloads.is_empty());
     }
 
@@ -817,7 +817,7 @@ mod tests {
             assert_eq!(
                 certified,
                 Some(AnnouncedEndorserBlock {
-                    slot: 1_202_730,
+                    slot: 259_245,
                     hash,
                     size,
                 })
@@ -826,13 +826,10 @@ mod tests {
             let mut payloads = PendingPayloads::default();
             assert!(record_certification(
                 &mut payloads,
-                1_202_752,
+                259_272,
                 certified.clone()
             ));
-            assert_eq!(
-                payloads.outstanding(),
-                vec![(1_202_752, certified.unwrap())]
-            );
+            assert_eq!(payloads.outstanding(), vec![(259_272, certified.unwrap())]);
         }
     }
 
@@ -936,10 +933,7 @@ mod tests {
         assert!(
             matches!(
                 refused,
-                Err(endorser::Error::NotParent {
-                    slot: 1_202_752,
-                    ..
-                })
+                Err(endorser::Error::NotParent { slot: 259_272, .. })
             ),
             "{refused:?}"
         );
@@ -999,7 +993,7 @@ mod tests {
             certified_after(&held, &announce_quiet())
                 .unwrap()
                 .map(|eb| eb.slot),
-            Some(1_202_730)
+            Some(259_245)
         );
         assert_eq!(asked, vec![Point::try_from(point).unwrap()]);
     }
@@ -1082,7 +1076,7 @@ mod tests {
             certified_after(&held, &announce_quiet())
                 .unwrap()
                 .map(|eb| eb.slot),
-            Some(1_202_730)
+            Some(259_245)
         );
 
         let at = Point::try_from(point).unwrap();

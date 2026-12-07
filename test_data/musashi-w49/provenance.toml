@@ -1,0 +1,221 @@
+[[fixture]]
+name = "ranking-announce-with-txs"
+kind = "ranking_block_announcing_with_transactions"
+files = ["ranking-announce-with-txs.block"]
+chain_tag = "rc-2026w49"
+network_magic = 164
+slot = 259245
+block_hash = "98cd72da43d8081cd361b86b4e90a3f27e295571ecf63f0eaa0ff5b927c6a64c"
+transactions = 68
+bytes = 89372
+located_by = "a ranking block with transactions whose header announces endorser block eb3894af, which the next block, at slot 259272, certifies"
+harvested_at = "2026-12-07T16:10:34Z"
+relay = "none, read out of the immutable database of the relay snapshot https://leios2-rel-b-1.play.dev.cardano.org/leios.tar.zst, block hash from the node's secondary index with its checksum verified"
+tool_rev = "an immutable chunk reader on pallas c3b19614b4d0e3f75765be0bd320d762ccfde4df"
+node_image = "ghcr.io/input-output-hk/ouroboros-leios/cardano-node-testnet:rc-2026w49 sha256:40f490ff4620b437f104ec26690720bcb636883ffcbcb1a305e6e3ceb90f1be4"
+
+[[fixture]]
+name = "ranking-announce-quiet"
+kind = "ranking_block_announcing_without_transactions"
+files = ["ranking-announce-quiet.block"]
+chain_tag = "rc-2026w49"
+network_magic = 164
+slot = 259272
+block_hash = "7cf9ed50010f3de587102db638074267c7a7f74a2d07a8d590e7fdf46a739669"
+transactions = 0
+bytes = 964
+located_by = "the block after ranking-announce-with-txs, which carries no transaction, certifies that block's endorser block and announces another"
+harvested_at = "2026-12-07T16:10:34Z"
+relay = "none, read out of the immutable database of the relay snapshot https://leios2-rel-b-1.play.dev.cardano.org/leios.tar.zst, block hash from the node's secondary index with its checksum verified"
+tool_rev = "an immutable chunk reader on pallas c3b19614b4d0e3f75765be0bd320d762ccfde4df"
+node_image = "ghcr.io/input-output-hk/ouroboros-leios/cardano-node-testnet:rc-2026w49 sha256:40f490ff4620b437f104ec26690720bcb636883ffcbcb1a305e6e3ceb90f1be4"
+
+[[fixture]]
+name = "pool-registration-bls"
+kind = "pool_registration_with_bls_key"
+files = ["pool-registration-bls.block"]
+chain_tag = "rc-2026w49"
+network_magic = 164
+slot = 194519
+block_hash = "b34543abbf698375871b97b6cb78e79f7b99ca5cb0ce5faaaf745c23f09e513c"
+transactions = 2
+bytes = 3440
+located_by = "a Dijkstra block holding a pool registration whose bls key slot holds a key"
+harvested_at = "2026-12-07T16:10:34Z"
+relay = "none, read out of the immutable database of the relay snapshot https://leios2-rel-b-1.play.dev.cardano.org/leios.tar.zst, block hash from the node's secondary index with its checksum verified"
+tool_rev = "an immutable chunk reader on pallas c3b19614b4d0e3f75765be0bd320d762ccfde4df"
+node_image = "ghcr.io/input-output-hk/ouroboros-leios/cardano-node-testnet:rc-2026w49 sha256:40f490ff4620b437f104ec26690720bcb636883ffcbcb1a305e6e3ceb90f1be4"
+
+[[fixture]]
+name = "epoch-boundary-before"
+kind = "epoch_boundary_last_block_of_epoch_9"
+files = ["epoch-boundary-before.block"]
+chain_tag = "rc-2026w49"
+network_magic = 164
+slot = 215986
+block_hash = "e0bcf884504ff8b42343ef8efd9942f3b4065035d64b0fc387217747bf2d7a3c"
+transactions = 0
+bytes = 862
+located_by = "last block with slot below 216000, which is epoch 10 times the shelley genesis epochLength of 21600"
+harvested_at = "2026-12-07T16:10:34Z"
+relay = "none, read out of the immutable database of the relay snapshot https://leios2-rel-b-1.play.dev.cardano.org/leios.tar.zst, block hash from the node's secondary index with its checksum verified"
+tool_rev = "an immutable chunk reader on pallas c3b19614b4d0e3f75765be0bd320d762ccfde4df"
+node_image = "ghcr.io/input-output-hk/ouroboros-leios/cardano-node-testnet:rc-2026w49 sha256:40f490ff4620b437f104ec26690720bcb636883ffcbcb1a305e6e3ceb90f1be4"
+
+[[fixture]]
+name = "epoch-boundary-after"
+kind = "epoch_boundary_first_block_of_epoch_10"
+files = ["epoch-boundary-after.block"]
+chain_tag = "rc-2026w49"
+network_magic = 164
+slot = 216009
+block_hash = "ae41f6c5d1fb69c08284ddea5398d19b0af203264f39693e50ddb934aa366e46"
+transactions = 0
+bytes = 862
+located_by = "first block with slot at or above 216000"
+harvested_at = "2026-12-07T16:10:34Z"
+relay = "none, read out of the immutable database of the relay snapshot https://leios2-rel-b-1.play.dev.cardano.org/leios.tar.zst, block hash from the node's secondary index with its checksum verified"
+tool_rev = "an immutable chunk reader on pallas c3b19614b4d0e3f75765be0bd320d762ccfde4df"
+node_image = "ghcr.io/input-output-hk/ouroboros-leios/cardano-node-testnet:rc-2026w49 sha256:40f490ff4620b437f104ec26690720bcb636883ffcbcb1a305e6e3ceb90f1be4"
+
+[[fixture]]
+name = "era-variant-before"
+kind = "era_header_variant_6"
+files = ["era-variant-before.block"]
+chain_tag = "rc-2026w49"
+network_magic = 164
+slot = 194381
+block_hash = "9a546f98215433f49e13d09b70f0146a82670f57256c07ef0cb414757e1c3c94"
+transactions = 0
+bytes = 860
+located_by = "last Conway block, the block before the first Dijkstra block"
+harvested_at = "2026-12-07T16:10:34Z"
+relay = "none, read out of the immutable database of the relay snapshot https://leios2-rel-b-1.play.dev.cardano.org/leios.tar.zst, block hash from the node's secondary index with its checksum verified"
+tool_rev = "an immutable chunk reader on pallas c3b19614b4d0e3f75765be0bd320d762ccfde4df"
+node_image = "ghcr.io/input-output-hk/ouroboros-leios/cardano-node-testnet:rc-2026w49 sha256:40f490ff4620b437f104ec26690720bcb636883ffcbcb1a305e6e3ceb90f1be4"
+
+[[fixture]]
+name = "era-variant-after"
+kind = "era_header_variant_7"
+files = ["era-variant-after.block"]
+chain_tag = "rc-2026w49"
+network_magic = 164
+slot = 194421
+block_hash = "70632ec964aec93cbb5dc3bf117d55653271b026fab4aaa9546b938cf1d679de"
+transactions = 0
+bytes = 862
+located_by = "first Dijkstra block"
+harvested_at = "2026-12-07T16:10:34Z"
+relay = "none, read out of the immutable database of the relay snapshot https://leios2-rel-b-1.play.dev.cardano.org/leios.tar.zst, block hash from the node's secondary index with its checksum verified"
+tool_rev = "an immutable chunk reader on pallas c3b19614b4d0e3f75765be0bd320d762ccfde4df"
+node_image = "ghcr.io/input-output-hk/ouroboros-leios/cardano-node-testnet:rc-2026w49 sha256:40f490ff4620b437f104ec26690720bcb636883ffcbcb1a305e6e3ceb90f1be4"
+
+[[fixture]]
+name = "endorser-large"
+kind = "endorser_block_large"
+files = ["endorser-large.ebbody", "endorser-large.ebtxs"]
+chain_tag = "rc-2026w49"
+network_magic = 164
+slot = 302424
+endorser_hash = "c190973bab3543af7116884ff014e8754beb4af90e4d96f6174fb1678a891df3"
+transactions = 479
+bytes = 17726
+located_by = "an endorser block of 479 transactions certified at slot 302441, read out of the node's leios store with every transaction hashing to its body entry"
+harvested_at = "2026-12-07T16:10:34Z"
+relay = "none, read out of the leios store of the relay snapshot https://leios2-rel-b-1.play.dev.cardano.org/leios.tar.zst"
+tool_rev = "a leios store reader that checks the body against its hash and each transaction against its body entry"
+node_image = "ghcr.io/input-output-hk/ouroboros-leios/cardano-node-testnet:rc-2026w49 sha256:40f490ff4620b437f104ec26690720bcb636883ffcbcb1a305e6e3ceb90f1be4"
+
+[[fixture]]
+name = "endorser-small"
+kind = "endorser_block_small"
+files = ["endorser-small.ebbody", "endorser-small.ebtxs"]
+chain_tag = "rc-2026w49"
+network_magic = 164
+slot = 309661
+endorser_hash = "98509416b070ab278803f59dc416cf5721715387d012c89d6049b6de4be4fdee"
+transactions = 5
+bytes = 186
+located_by = "an endorser block certified at slot 309700 whose body lists five transactions, read the same way"
+harvested_at = "2026-12-07T16:10:34Z"
+relay = "none, read out of the leios store of the relay snapshot https://leios2-rel-b-1.play.dev.cardano.org/leios.tar.zst"
+tool_rev = "a leios store reader that checks the body against its hash and each transaction against its body entry"
+node_image = "ghcr.io/input-output-hk/ouroboros-leios/cardano-node-testnet:rc-2026w49 sha256:40f490ff4620b437f104ec26690720bcb636883ffcbcb1a305e6e3ceb90f1be4"
+
+# Kinds that were searched for and not found, each with its predicate and the
+# number of blocks it was evaluated over.
+
+[[absent]]
+kind = "ranking_block_pair_repeating_a_transaction"
+predicate = "a transaction hash carried by one ranking block and carried again by a later one, counted together with the intra block forward reference and the repeat within a single block"
+scanned = "slots 0 to 397088, every ranking block of the snapshot's immutable database"
+blocks_examined = 18945
+transactions_examined = 177422
+found = 0
+verdict = "the ranking blocks carry no repeated transaction, and no forward reference and no repeat inside a block either"
+measured_at = "2026-12-07T16:08:22Z"
+chain_tag = "rc-2026w49"
+
+[[absent]]
+kind = "block_needing_lenient_apply"
+predicate = "the three shapes a lenient apply recovers from, an input spending an output the same block creates later, a transaction carried twice, and a transaction carried twice whose output was spent in between"
+scanned = "slots 0 to 397088, every ranking block and each of the 1972 stored endorser blocks of the 1973 certified, in chain order"
+blocks_examined = 20917
+transactions_examined = 2104566
+found = 0
+verdict = "no ranking block and no stored certified endorser block needs a lenient apply"
+measured_at = "2026-12-07T16:08:22Z"
+chain_tag = "rc-2026w49"
+
+[[absent]]
+kind = "protocol_version_12_transition_block"
+predicate = "a header whose protocol version major differs from the major of the header before it"
+scanned = "slots 0 to 397088, every header of the snapshot's immutable database"
+blocks_examined = 18945
+found = 0
+verdict = "every header reads major 12, so there is no transition block to cut"
+measured_at = "2026-12-07T16:06:55Z"
+chain_tag = "rc-2026w49"
+
+[[absent]]
+kind = "ranking_block_with_sub_transaction"
+predicate = "a transaction of a ranking block whose body carries key 23, which is where a Dijkstra batch puts its sub transactions"
+scanned = "slots 0 to 397088, every ranking block of the snapshot's immutable database"
+blocks_examined = 18945
+transactions_examined = 177422
+found = 0
+verdict = "no ranking block lists a sub transaction. The 25 sub transactions of the chain are in the endorser blocks certified at slots 377944, 378865 and 379473"
+measured_at = "2026-12-07T16:25:49Z"
+chain_tag = "rc-2026w49"
+
+[[absent]]
+kind = "ranking_block_with_sub_transaction_of_two_outputs"
+predicate = "a sub transaction listed by a ranking block transaction that produces two outputs"
+scanned = "the same scan"
+blocks_examined = 18945
+transactions_examined = 177422
+found = 0
+verdict = "no ranking block lists a sub transaction"
+measured_at = "2026-12-07T16:25:49Z"
+chain_tag = "rc-2026w49"
+
+[[absent]]
+kind = "ranking_block_spending_a_sub_transaction_output"
+predicate = "an input or reference input of a ranking block transaction or of a sub transaction it lists that names an output a sub transaction made"
+scanned = "the same scan, with the outputs of the sub transactions of every stored endorser block"
+blocks_examined = 18945
+transactions_examined = 177422
+found = 0
+verdict = "every one of the 25 spends of a sub transaction output is in an endorser block"
+measured_at = "2026-12-07T16:25:49Z"
+chain_tag = "rc-2026w49"
+
+[[absent]]
+kind = "endorser_block_pair_sharing_a_transaction"
+predicate = "two stored endorser blocks whose transaction lists share a transaction hash"
+scanned = "slots 0 to 310688, every stored certified endorser block certified at least 86400 slots before the snapshot's immutable tip"
+blocks_examined = 747
+found = 0
+verdict = "no two certified endorser blocks share a transaction"
+measured_at = "2026-12-07T16:08:36Z"
+chain_tag = "rc-2026w49"

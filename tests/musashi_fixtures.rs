@@ -1,4 +1,4 @@
-//! Reads every fixture cut from the Musashi prototype chain and checks each one
+//! Reads every fixture cut from the Musashi chain and checks each one
 //! against what its provenance entry says it is.
 //!
 //! A fixture whose bytes no longer hash to the block hash the node reported is
@@ -18,13 +18,13 @@ use pallas::ledger::primitives::dijkstra::EbAnnouncement;
 use pallas::ledger::traverse::{Era, MultiEraBlock, MultiEraTx};
 use serde::Deserialize;
 
-const DIR: &str = "test_data/musashi-w36";
+const DIR: &str = "test_data/musashi-w49";
 const PROVENANCE: &str = "provenance.toml";
-const CHAIN_TAG: &str = "prototype-2026w36";
+const CHAIN_TAG: &str = "rc-2026w49";
 const NETWORK_MAGIC: u64 = 164;
 
-/// Epoch 56 begins here, at 56 times the shelley genesis epochLength of 21600.
-const EPOCH_56_FIRST_SLOT: u64 = 1_209_600;
+/// Epoch 10 begins here, at 10 times the shelley genesis epochLength of 21600.
+const EPOCH_10_FIRST_SLOT: u64 = 216_000;
 
 /// Every fixture kind the directory is expected to hold. A kind in this list
 /// with no entry fails, and an entry whose kind is not in this list fails, so
@@ -33,17 +33,12 @@ const KINDS: &[&str] = &[
     "ranking_block_announcing_with_transactions",
     "ranking_block_announcing_without_transactions",
     "pool_registration_with_bls_key",
-    "epoch_boundary_last_block_of_epoch_55",
-    "epoch_boundary_first_block_of_epoch_56",
+    "epoch_boundary_last_block_of_epoch_9",
+    "epoch_boundary_first_block_of_epoch_10",
     "era_header_variant_6",
     "era_header_variant_7",
-    "ranking_block_with_sub_transaction",
-    "ranking_block_with_sub_transaction_of_two_outputs",
-    "ranking_block_spending_a_sub_transaction_output",
     "endorser_block_large",
     "endorser_block_small",
-    "endorser_block_repeat_first",
-    "endorser_block_repeat_second",
 ];
 
 /// Kinds that were searched for and not found on this chain.
@@ -51,6 +46,10 @@ const ABSENT_KINDS: &[&str] = &[
     "ranking_block_pair_repeating_a_transaction",
     "block_needing_lenient_apply",
     "protocol_version_12_transition_block",
+    "ranking_block_with_sub_transaction",
+    "ranking_block_with_sub_transaction_of_two_outputs",
+    "ranking_block_spending_a_sub_transaction_output",
+    "endorser_block_pair_sharing_a_transaction",
 ];
 
 #[derive(Deserialize)]
@@ -255,7 +254,7 @@ fn every_ranking_block_is_the_block_its_entry_names() {
         checked += 1;
     }
 
-    assert_eq!(checked, 10, "the number of ranking block fixtures changed");
+    assert_eq!(checked, 7, "the number of ranking block fixtures changed");
 }
 
 #[test]
@@ -321,7 +320,7 @@ fn every_endorser_block_verifies_against_its_announcement() {
         checked += 1;
     }
 
-    assert_eq!(checked, 4, "the number of endorser block fixtures changed");
+    assert_eq!(checked, 2, "the number of endorser block fixtures changed");
 }
 
 #[test]
@@ -368,15 +367,15 @@ fn each_fixture_shows_the_shape_it_was_cut_for() {
         "the pool registration fixture holds no certificate whose key slot holds a key"
     );
 
-    let before = k["epoch_boundary_last_block_of_epoch_55"];
-    let after = k["epoch_boundary_first_block_of_epoch_56"];
+    let before = k["epoch_boundary_last_block_of_epoch_9"];
+    let after = k["epoch_boundary_first_block_of_epoch_10"];
     assert!(
-        before.slot < EPOCH_56_FIRST_SLOT,
-        "the last block of epoch 55 is not below the boundary"
+        before.slot < EPOCH_10_FIRST_SLOT,
+        "the last block of epoch 9 is not below the boundary"
     );
     assert!(
-        after.slot >= EPOCH_56_FIRST_SLOT,
-        "the first block of epoch 56 is not at or above the boundary"
+        after.slot >= EPOCH_10_FIRST_SLOT,
+        "the first block of epoch 10 is not at or above the boundary"
     );
 
     let old = k["era_header_variant_6"];
@@ -396,104 +395,11 @@ fn each_fixture_shows_the_shape_it_was_cut_for() {
         "the era variant pair is recorded out of order"
     );
 
-    let one_output = k["ranking_block_with_sub_transaction"];
-    let two_outputs = k["ranking_block_with_sub_transaction_of_two_outputs"];
-    for (f, subs, outputs) in [(one_output, 1usize, 1usize), (two_outputs, 1, 2)] {
-        let raw = read_bytes(&f.files[0]);
-        let block = MultiEraBlock::decode(&raw).expect("the sub transaction block decodes");
-        let txs = block.txs();
-        let listed = txs
-            .iter()
-            .filter(|tx| tx.as_dijkstra_sub().is_some())
-            .count();
-        let carried: Vec<_> = txs.iter().flat_map(|tx| tx.sub_transactions()).collect();
-
-        assert_eq!(
-            (
-                carried.len(),
-                listed,
-                carried.iter().map(|tx| tx.produces().len()).sum::<usize>(),
-            ),
-            (subs, 0, outputs),
-            "{} does not carry the sub transaction shape it was cut for",
-            f.name
-        );
-    }
-
-    let made_by_sub: BTreeSet<(Hash<32>, u64)> =
-        MultiEraBlock::decode(&read_bytes(&two_outputs.files[0]))
-            .expect("the sub transaction block decodes")
-            .txs()
-            .iter()
-            .flat_map(|tx| tx.sub_transactions())
-            .flat_map(|sub| {
-                let hash = sub.hash();
-                sub.produces()
-                    .into_iter()
-                    .map(|(index, _)| (hash, index as u64))
-                    .collect::<Vec<_>>()
-            })
-            .collect();
-    let spender = k["ranking_block_spending_a_sub_transaction_output"];
-    let raw = read_bytes(&spender.files[0]);
-    let block = MultiEraBlock::decode(&raw).expect("the spending block decodes");
-    let txs = block.txs();
-    let names_one = |input: &pallas::ledger::traverse::MultiEraInput| {
-        made_by_sub.contains(&(*input.hash(), input.index()))
-    };
-    let spent = txs
-        .iter()
-        .flat_map(|tx| tx.sub_transactions())
-        .map(|sub| {
-            sub.consumes()
-                .iter()
-                .filter(|input| names_one(input))
-                .count()
-        })
-        .sum::<usize>();
-    let referenced = txs
-        .iter()
-        .flat_map(|tx| tx.reference_inputs())
-        .filter(|input| names_one(input))
-        .count();
-    assert_eq!(
-        (spent, referenced),
-        (1, 1),
-        "{} does not spend and reference one sub transaction output",
-        spender.name
-    );
-
     let large = k["endorser_block_large"];
     let small = k["endorser_block_small"];
     assert!(
         large.transactions > small.transactions,
         "the large endorser block does not carry more transactions than the small one"
-    );
-
-    let first = k["endorser_block_repeat_first"];
-    let second = k["endorser_block_repeat_second"];
-    let first_txs: BTreeSet<Vec<u8>> = read_wire_txs(
-        first
-            .files
-            .iter()
-            .find(|n| n.ends_with(".ebtxs"))
-            .expect("the first of the repeat pair names its transactions"),
-    )
-    .into_iter()
-    .collect();
-    let second_txs: BTreeSet<Vec<u8>> = read_wire_txs(
-        second
-            .files
-            .iter()
-            .find(|n| n.ends_with(".ebtxs"))
-            .expect("the second of the repeat pair names its transactions"),
-    )
-    .into_iter()
-    .collect();
-    let shared = first_txs.intersection(&second_txs).count();
-    assert!(
-        shared >= 15,
-        "the repeat pair shares {shared} transactions, fewer than the 15 recorded"
     );
 }
 
