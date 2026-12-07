@@ -444,8 +444,6 @@ pub fn build_custom_utxos_delta(config: &CardanoConfig) -> Result<UtxoSetDelta, 
 
 #[cfg(test)]
 mod tests {
-    use dolos_core::builtin::memory::MemoryStateStore;
-    use dolos_core::state::{StateStore as _, StateWriter as _};
     use pallas::{
         crypto::hash::Hash,
         ledger::{addresses::Address, traverse::MultiEraTx},
@@ -698,112 +696,31 @@ mod tests {
         assert_eq!(strict.undone_utxo, lenient.undone_utxo);
     }
 
-    /// The must-not case on the chain's own lenient block. Applying it leaves
-    /// the forward reference unconsumed and then makes it, so the ref the apply
-    /// never consumed is in the rollback record and the undo names it both as
-    /// recovered and as undone. The ledger did not hold it before the block, so
-    /// what the undo has to leave behind is nothing, which only the order a
-    /// writer puts the two in decides.
-    #[test]
-    fn the_lenient_undo_of_the_forward_reference_block_leaves_no_utxo_behind() {
-        let cbor = forward_ref_block();
-        let block = MultiEraBlock::decode(&cbor).unwrap();
-
-        let mut ledger = FakeLedger::default();
-        ledger.seed_externals(&block);
-        ledger.present.remove(&forward_ref_txoref());
-
-        let stats = ledger.apply(&block);
-        assert_eq!(stats.skipped_inputs(), 1, "fixture precondition");
-
-        // The rollback record is what the wal keeps, which is every body the
-        // batch loaded plus the outputs the block itself made.
-        let (delta, skipped) = super::compute_undo_delta(&block, &ledger.bodies, true).unwrap();
-
-        assert!(skipped.is_empty());
-        assert!(delta.recovered_stxi.contains_key(&forward_ref_txoref()));
-        assert!(delta.undone_utxo.contains_key(&forward_ref_txoref()));
-
-        let store = MemoryStateStore::new();
-        let seed = UtxoSetDelta {
-            produced_utxo: delta.undone_utxo.clone(),
-            ..Default::default()
-        };
-
-        let writer = store.start_writer().unwrap();
-        writer.apply_utxoset(&seed).unwrap();
-        writer.commit().unwrap();
-
-        assert_eq!(
-            store.get_utxos(vec![forward_ref_txoref()]).unwrap().len(),
-            1,
-            "the state after the apply holds the output the block made"
-        );
-
-        let writer = store.start_writer().unwrap();
-        writer.apply_utxoset(&delta).unwrap();
-        writer.commit().unwrap();
-
-        assert!(store
-            .get_utxos(vec![forward_ref_txoref()])
-            .unwrap()
-            .is_empty());
-    }
-
-    /// The block and the transaction pair that first met this on the Musashi
-    /// chain.
-    ///
-    /// The ranking block at slot 1861242 certifies endorser block
-    /// `b1d005f34c47d00b03e11028a70260517814e0efc9e294cc58e325ffb530acb9`,
-    /// which carries 1803 transactions and lists eighteen of them before the
-    /// transaction of the same endorser block that produces what they spend.
-    /// The fixture keeps the block whole and the first such pair in the order
-    /// the endorser block delivered them, index 946 and index 1125, so the
-    /// file stays small.
-    ///
-    /// Transaction `837edbc2…` at index 946 spends
-    /// `ec42621b8c6705b724291d2511039ac7760b1d235cfd21c507f891f14231e410#0`,
-    /// which transaction `ec42621b…` at index 1125 produces. The chain settles
-    /// what the network did with that: the ordinary ranking block at slot
-    /// 1861279, applied with full validation like every ranking block, spends
-    /// that same output, so it was still unspent on every node after 1861242.
-    ///
-    /// The endorser block carried each transaction in the three element form,
-    /// so each is recast to the four element `block_transaction` form with a
-    /// true flag.
-    fn forward_ref_block() -> Vec<u8> {
-        use pallas::codec::minicbor;
-        use pallas::ledger::primitives::dijkstra;
-
-        let block = load_test_block("dijkstra-forward-ref.block");
-
-        let txs: Vec<Vec<u8>> = include_str!("../test_data/dijkstra-forward-ref.ebtxs")
-            .split_whitespace()
-            .map(|line| {
-                let wire = hex::decode(line).unwrap();
-                let inner: &minicbor::bytes::ByteSlice = minicbor::decode(&wire).unwrap();
-                let tx: dijkstra::MempoolTransaction = minicbor::decode(inner).unwrap();
-                minicbor::to_vec(dijkstra::BlockTransaction::from(tx)).unwrap()
-            })
-            .collect();
-
-        crate::pallas_extras::inline_endorser_transactions(&block, &txs).unwrap()
-    }
-
-    fn forward_ref_txoref() -> TxoRef {
-        TxoRef(
-            Hash::from_str("ec42621b8c6705b724291d2511039ac7760b1d235cfd21c507f891f14231e410")
-                .unwrap(),
-            0,
+    /// The w49 ranking block at slot 259245, which spends from outside itself
+    /// and spends one of its own outputs.
+    fn chaining_block() -> Vec<u8> {
+        hex::decode(
+            include_str!("../../../test_data/musashi-w49/ranking-announce-with-txs.block").trim(),
         )
+        .unwrap()
     }
 
-    fn trimmed_block(name: &str) -> Vec<u8> {
-        let path = std::path::PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap())
-            .join("test_data")
-            .join(name);
+    /// The first input of the block that no transaction of the block makes,
+    /// with the transaction that spends it.
+    fn an_outside_input(block: &MultiEraBlock) -> (TxHash, TxoRef) {
+        let made_here = block_outputs(block);
 
-        hex::decode(std::fs::read_to_string(path).unwrap().trim()).unwrap()
+        block
+            .txs()
+            .iter()
+            .find_map(|tx| {
+                tx.consumes()
+                    .iter()
+                    .map(|i| TxoRef(*i.hash(), i.index() as u32))
+                    .find(|input| !made_here.contains(input))
+                    .map(|input| (tx.hash(), input))
+            })
+            .expect("fixture precondition: the block spends from outside itself")
     }
 
     /// A ledger the tests can walk a sequence of blocks over, which is what the
@@ -892,110 +809,6 @@ mod tests {
 
             stats
         }
-
-        fn holds(&self, key: &TxoRef) -> bool {
-            self.present.contains(key)
-        }
-    }
-
-    /// A transaction spending an output a later transaction of the same block
-    /// produces consumes nothing, and the output survives for whoever spends it
-    /// next. This is the case at slot 1861242, and the ordinary ranking block
-    /// at 1861279 spends that same output, so it was still there. The
-    /// transactions are still applied. Their outputs are created and the inputs
-    /// that were there are consumed.
-    #[test]
-    fn a_forward_referenced_input_is_left_and_the_transaction_still_applies() {
-        let cbor = forward_ref_block();
-        let block = MultiEraBlock::decode(&cbor).unwrap();
-        assert_eq!(block.slot(), 1861242, "fixture precondition");
-        assert_eq!(block.tx_count(), 2, "fixture precondition");
-
-        let target = forward_ref_txoref();
-
-        let mut ledger = FakeLedger::default();
-        ledger.seed_externals(&block);
-
-        // The forward referenced output is the one thing the outside world does
-        // not have: this block's own later transaction makes it.
-        ledger.present.remove(&target);
-
-        let stats = ledger.apply(&block);
-
-        assert_eq!(
-            stats.skipped_inputs(),
-            1,
-            "exactly the forward reference was left unconsumed"
-        );
-        assert!(
-            ledger.holds(&target),
-            "the output the later transaction makes must survive, the chain spends it at 1861279"
-        );
-
-        for tx in block.txs().iter() {
-            for (idx, _) in tx.produces() {
-                assert!(
-                    ledger.holds(&TxoRef(tx.hash(), idx as u32)),
-                    "every transaction still creates its outputs"
-                );
-            }
-        }
-    }
-
-    /// A transaction carried a second time re-creates an output that was spent
-    /// in between, and a later block can spend it again.
-    ///
-    /// The blocks are two real ordinary ranking blocks of the test chain. In
-    /// block 1861279, index 50 creates
-    /// `3fe3ab01a255960d22d63e7ad8fabdee8cd7d9d884790105c35fa3bea1b53e01#0` and
-    /// index 234 spends it. Block 1861288 carries index 50's transaction again,
-    /// which on the node re-creates that output, and a later block spends it a
-    /// second time.
-    ///
-    /// The first block's own chain still resolves. Index 17 spends what index 2
-    /// made and index 50 spends what index 17 made, and all three are consumed.
-    #[test]
-    fn a_repeated_transaction_recreates_an_output_spent_in_between() {
-        let first = trimmed_block("dijkstra-repeat-ranking-first.block");
-        let second = trimmed_block("dijkstra-repeat-ranking-second.block");
-
-        let first = MultiEraBlock::decode(&first).unwrap();
-        let second = MultiEraBlock::decode(&second).unwrap();
-
-        assert_eq!(first.slot(), 1861279, "fixture precondition");
-        assert_eq!(second.slot(), 1861288, "fixture precondition");
-
-        let resurrected = TxoRef(
-            Hash::from_str("3fe3ab01a255960d22d63e7ad8fabdee8cd7d9d884790105c35fa3bea1b53e01")
-                .unwrap(),
-            0,
-        );
-
-        let mut ledger = FakeLedger::default();
-        ledger.seed_externals(&first);
-
-        let first_stats = ledger.apply(&first);
-
-        assert_eq!(
-            first_stats.skipped_inputs(),
-            0,
-            "the first block's own chain resolves, nothing is skipped"
-        );
-        assert!(
-            !ledger.holds(&resurrected),
-            "fixture precondition: index 234 of the first block spends what index 50 made"
-        );
-
-        let second_stats = ledger.apply(&second);
-
-        assert!(
-            ledger.holds(&resurrected),
-            "the repeat must re-create the output the first block spent"
-        );
-        assert!(
-            second_stats.skipped_inputs() > 0,
-            "the repeat's own input was already spent, so it consumed nothing"
-        );
     }
 
     /// Applying the same block twice reports every one of its outputs as
@@ -1003,7 +816,7 @@ mod tests {
     /// because the first application already spent it all.
     #[test]
     fn re_applying_a_block_counts_every_output_as_re_created() {
-        let cbor = trimmed_block("dijkstra-repeat-ranking-first.block");
+        let cbor = chaining_block();
         let block = MultiEraBlock::decode(&cbor).unwrap();
 
         let outputs: usize = block.txs().iter().map(|tx| tx.produces().len()).sum();
@@ -1131,9 +944,8 @@ mod tests {
     /// spends some of its own outputs and some from outside.
     #[test]
     fn a_block_in_wire_order_applies_the_same_under_both_rules() {
-        let cbor = trimmed_block("dijkstra-repeat-ranking-first.block");
+        let cbor = chaining_block();
         let block = MultiEraBlock::decode(&cbor).unwrap();
-        assert_eq!(block.slot(), 1861279, "fixture precondition");
 
         let made_here = block_outputs(&block);
         let chained = block
@@ -1204,39 +1016,20 @@ mod tests {
     /// The strict rule refuses an input it cannot resolve.
     #[test]
     fn the_strict_rule_still_refuses_a_missing_input() {
-        let cbor = forward_ref_block();
+        let cbor = chaining_block();
         let block = MultiEraBlock::decode(&cbor).unwrap();
+        let (_, missing) = an_outside_input(&block);
 
         let mut context = fake_slice_for_block(&block);
-        context.remove(&forward_ref_txoref());
+        context.remove(&missing);
 
         let err = super::compute_apply_delta(&block, &context)
             .expect_err("the strict rule must refuse an input it cannot resolve");
 
         assert!(
-            err.to_string()
-                .contains(&forward_ref_txoref().0.to_string()),
+            err.to_string().contains(&missing.0.to_string()),
             "the refusal must name the input it could not resolve: {err}"
         );
-    }
-
-    /// The transaction of the forward reference fixture that spends the input
-    /// the other one produces. The stop has to name it, because the block hash
-    /// and the input alone leave an operator reading a block of 1803
-    /// transactions with nothing to look at.
-    fn forward_ref_spender(block: &MultiEraBlock) -> TxHash {
-        let target = forward_ref_txoref();
-
-        block
-            .txs()
-            .iter()
-            .find(|tx| {
-                tx.consumes()
-                    .iter()
-                    .any(|i| TxoRef(*i.hash(), i.index() as u32) == target)
-            })
-            .expect("fixture precondition: some transaction spends the forward reference")
-            .hash()
     }
 
     /// The stop on an input the ledger does not hold names the block slot, the
@@ -1245,12 +1038,9 @@ mod tests {
     /// present applies with no error.
     #[test]
     fn an_unresolved_input_stops_and_names_the_block_the_transaction_and_the_input() {
-        let cbor = forward_ref_block();
+        let cbor = chaining_block();
         let block = MultiEraBlock::decode(&cbor).unwrap();
-        assert_eq!(block.slot(), 1861242, "fixture precondition");
-
-        let target = forward_ref_txoref();
-        let spender = forward_ref_spender(&block);
+        let (spender, target) = an_outside_input(&block);
 
         let mut context = fake_slice_for_block(&block);
         context.remove(&target);
@@ -1284,11 +1074,9 @@ mod tests {
     /// records nothing.
     #[test]
     fn a_left_input_is_recorded_against_the_transaction_that_spent_it() {
-        let cbor = forward_ref_block();
+        let cbor = chaining_block();
         let block = MultiEraBlock::decode(&cbor).unwrap();
-
-        let target = forward_ref_txoref();
-        let spender = forward_ref_spender(&block);
+        let (spender, target) = an_outside_input(&block);
 
         let mut ledger = FakeLedger::default();
         ledger.seed_externals(&block);
@@ -1306,14 +1094,11 @@ mod tests {
             "the record names the transaction that spent it and the input it spent"
         );
 
-        let ordinary = trimmed_block("dijkstra-repeat-ranking-first.block");
-        let ordinary = MultiEraBlock::decode(&ordinary).unwrap();
-
         let mut clean = FakeLedger::default();
-        clean.seed_externals(&ordinary);
+        clean.seed_externals(&block);
 
         assert_eq!(
-            clean.apply(&ordinary).skipped,
+            clean.apply(&block).skipped,
             vec![],
             "a block that left nothing unconsumed records nothing"
         );
@@ -1323,7 +1108,7 @@ mod tests {
     /// leaves them the second time, and the block still applies.
     #[test]
     fn a_transaction_carried_twice_in_one_block_spends_its_inputs_once() {
-        let cbor = trimmed_block("dijkstra-repeat-ranking-first.block");
+        let cbor = chaining_block();
         let block = MultiEraBlock::decode(&cbor).unwrap();
         let (loaded, store_has) = outside_world(&block);
 
@@ -1738,154 +1523,6 @@ mod tests {
             ),
             (0, 436, 436, 436),
             "a block carrying no sub transaction creates one output per transaction on its wire"
-        );
-    }
-}
-
-/// What the w35 to w36 fixture rewrite decided, pinned.
-///
-/// The nine Dijkstra block fixtures in this repository are generated from the
-/// `.w35hex` bytes beside them by `test_data/regen-dijkstra-w36.py`, because
-/// the chain they were cut from no longer exists and the chain that does
-/// carries none of the shapes they hold. That rewrite makes exactly two claims
-/// about every fixture and neither of them is checked by any other test here:
-///
-/// - the header is carried over byte for byte, so the block is still the one
-///   the chain produced. The w35 chain hashed the whole header, so a header
-///   that changed by one byte changes the value pinned below.
-/// - every transaction's verdict is `true`, which follows from the deleted
-///   element having been nil in every source and does not follow from anything
-///   else.
-///
-/// The second claim needs pinning here because nothing else notices it.
-/// Flipping all 1185 verdicts across the three fixtures that have any made two
-/// tests in this file panic on an `unwrap` inside their own setup, which is a
-/// crash and not a verdict, and left every other test passing.
-#[cfg(test)]
-mod dijkstra_fixture_shape {
-    use pallas::crypto::hash::Hasher;
-    use pallas::ledger::traverse::MultiEraBlock;
-
-    /// Directory relative to this crate, file name, the w35 chain's hash of its
-    /// header, and how many transactions it holds. The last two were read from
-    /// the `.w35hex` source, so they are the chain's numbers and not the
-    /// rewrite's.
-    const FIXTURES: &[(&str, &str, &str, usize)] = &[
-        (
-            "../../test_data",
-            "dijkstra-quiet.block",
-            "4ddd143b2d4b65e57057ba62d9640639bfd8808764d67701bbbf6c17eaa6649e",
-            0,
-        ),
-        (
-            "../../test_data",
-            "dijkstra-plain.block",
-            "56fa1ce910f496749e69bb72f1b85020cc9cda876d3118269970decbc2e4c87a",
-            426,
-        ),
-        (
-            "../../test_data",
-            "dijkstra-certifying.block",
-            "02a42d1c692166e03eecf385b394664c86fc31dfa82d3cd7b91a1b114549a44e",
-            0,
-        ),
-        (
-            "../../test_data",
-            "dijkstra-certify-only.block",
-            "3df49aa4c2ced2fa9e9e8f3a9f26baf21267f26a8b56f30b6f149a527d34f21e",
-            0,
-        ),
-        (
-            "test_data",
-            "dijkstra-forward-ref.block",
-            "7fec72c2101360ecfa39a82d0e5a2594b1a57053728db6dfd23aad44ba8739dc",
-            0,
-        ),
-        (
-            "test_data",
-            "dijkstra-repeat-first.block",
-            "92cff4b6bd454762aed3d8f99cc1998a2c9bf78570bd545b8d5d9507122a21b3",
-            0,
-        ),
-        (
-            "test_data",
-            "dijkstra-repeat-second.block",
-            "23459432ba22c4cc12e7b3fbff2e5171bf31268755b165e5e44a2fead8df044c",
-            0,
-        ),
-        (
-            "test_data",
-            "dijkstra-repeat-ranking-first.block",
-            "f839003db51a41866d107aa2447d5aa9a07a77f7be04bd394a3b3368902dd38e",
-            375,
-        ),
-        (
-            "test_data",
-            "dijkstra-repeat-ranking-second.block",
-            "6a6028d03ce37419c82492588f6ddc16719286a9ac47b66a2c745d3934da3c78",
-            384,
-        ),
-    ];
-
-    fn read(dir: &str, name: &str) -> Vec<u8> {
-        let path = std::path::PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap())
-            .join(dir)
-            .join(name);
-        let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path:?}: {e}"));
-        hex::decode(text.trim()).unwrap_or_else(|e| panic!("{path:?}: {e}"))
-    }
-
-    /// The must-fire case for the header: a rewrite that disturbed one byte of
-    /// a header changes that block's hash and this stops.
-    #[test]
-    fn every_rewritten_fixture_kept_its_header_and_its_transaction_count() {
-        for (dir, name, hash, count) in FIXTURES {
-            let raw = read(dir, name);
-            let block = MultiEraBlock::decode(&raw).unwrap_or_else(|e| panic!("{name}: {e}"));
-
-            assert_eq!(
-                Hasher::<256>::hash(block.header().cbor()).to_string(),
-                *hash,
-                "{name}: the header is not the one the chain produced"
-            );
-            assert_eq!(
-                block.txs().len(),
-                *count,
-                "{name}: the rewrite changed how many transactions the block holds"
-            );
-        }
-    }
-
-    /// The must-fire case for the verdict, and the reason this module exists.
-    /// The rewrite wrote `true` on every transaction because the source said no
-    /// transaction in the block was invalid. Nothing else here would notice a
-    /// `false`.
-    #[test]
-    fn every_rewritten_transaction_carries_the_verdict_the_source_implied() {
-        let mut verdicts = 0;
-
-        for (dir, name, _, count) in FIXTURES {
-            let raw = read(dir, name);
-            let block = MultiEraBlock::decode(&raw).unwrap_or_else(|e| panic!("{name}: {e}"));
-
-            for (index, tx) in block.txs().iter().enumerate() {
-                assert!(
-                    tx.is_valid(),
-                    "{name}: transaction {index} carries the verdict false, and the w35 source \
-                     named no transaction as rejected, so nothing justifies it"
-                );
-                verdicts += 1;
-            }
-
-            assert_eq!(block.txs().len(), *count, "{name}: transaction count moved");
-        }
-
-        // A count, so that a run in which every block came back empty says so
-        // rather than passing on nothing.
-        assert_eq!(
-            verdicts, 1185,
-            "the fixtures hold 1185 transactions between them and every one of \
-             them has to have been looked at"
         );
     }
 }

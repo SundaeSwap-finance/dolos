@@ -1252,7 +1252,10 @@ pub(crate) mod tests {
     }
 
     fn plain_block() -> BlockBody {
-        hex::decode(include_str!("../../test_data/dijkstra-plain.block").trim()).unwrap()
+        hex::decode(
+            include_str!("../../test_data/musashi-w49/ranking-announce-with-txs.block").trim(),
+        )
+        .unwrap()
     }
 
     fn payload() -> CertifiedPayload {

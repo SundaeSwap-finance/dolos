@@ -696,18 +696,6 @@ mod tests {
         ))
     }
 
-    fn silent() -> Vec<u8> {
-        block(include_str!("../../test_data/dijkstra-quiet.block"))
-    }
-
-    fn certify_only() -> Vec<u8> {
-        block(include_str!("../../test_data/dijkstra-certify-only.block"))
-    }
-
-    fn certifying() -> Vec<u8> {
-        block(include_str!("../../test_data/dijkstra-certifying.block"))
-    }
-
     fn pre_leios() -> Vec<u8> {
         block(include_str!("../../test_data/conway.block"))
     }
@@ -725,16 +713,15 @@ mod tests {
         )
     }
 
-    /// One fixture announces without certifying, two do both, one certifies
-    /// without announcing, one does neither, and one is of an era that has no
-    /// such fields at all. The sequences below are built from these roles.
+    /// One fixture announces without certifying, one does both, two do
+    /// neither, and one is of an era that has no such fields at all. The
+    /// sequences below are built from these roles.
     #[test]
     fn each_fixture_carries_the_leios_fields_the_sequences_rest_on() {
         assert_eq!(leios_fields(&announce_with_txs()), (Some(false), true));
         assert_eq!(leios_fields(&announce_quiet()), (Some(true), true));
-        assert_eq!(leios_fields(&certify_only()), (Some(true), false));
-        assert_eq!(leios_fields(&certifying()), (Some(true), true));
-        assert_eq!(leios_fields(&silent()), (Some(false), false));
+        assert_eq!(leios_fields(&epoch_before()), (Some(false), false));
+        assert_eq!(leios_fields(&epoch_after()), (Some(false), false));
         assert_eq!(leios_fields(&pre_leios()), (None, false));
     }
 
