@@ -1,5 +1,5 @@
 use dolos_core::config::OuroborosConfig;
-use pallas::network::facades::NodeServer;
+use pallas::network::facades::{NodeServer, DEFAULT_HANDSHAKE_TIMEOUT};
 use tokio::net::UnixListener;
 use tokio_util::task::TaskTracker;
 use tracing::{debug, info, instrument, warn};
@@ -67,7 +67,12 @@ async fn accept_client_connections<D: Domain, C: CancelToken>(
     info!(addr = %config.service.listen_path.to_string_lossy(), "Ouroboros socket is listening for clients");
 
     loop {
-        let connection = NodeServer::accept(&listener, config.network_magic).await;
+        let connection = NodeServer::accept_with_timeout(
+            &listener,
+            config.network_magic,
+            DEFAULT_HANDSHAKE_TIMEOUT,
+        )
+        .await;
 
         match connection {
             Ok(connection) => {

@@ -1751,7 +1751,7 @@ mod tests {
 /// about every fixture and neither of them is checked by any other test here:
 ///
 /// - the header is carried over byte for byte, so the block is still the one
-///   the chain produced. The block hash is the hash of the header, so a header
+///   the chain produced. The w35 chain hashed the whole header, so a header
 ///   that changed by one byte changes the value pinned below.
 /// - every transaction's verdict is `true`, which follows from the deleted
 ///   element having been nil in every source and does not follow from anything
@@ -1763,11 +1763,13 @@ mod tests {
 /// crash and not a verdict, and left every other test passing.
 #[cfg(test)]
 mod dijkstra_fixture_shape {
+    use pallas::crypto::hash::Hasher;
     use pallas::ledger::traverse::MultiEraBlock;
 
-    /// Directory relative to this crate, file name, the hash of its header, and
-    /// how many transactions it holds. The last two were read from the
-    /// `.w35hex` source, so they are the chain's numbers and not the rewrite's.
+    /// Directory relative to this crate, file name, the w35 chain's hash of its
+    /// header, and how many transactions it holds. The last two were read from
+    /// the `.w35hex` source, so they are the chain's numbers and not the
+    /// rewrite's.
     const FIXTURES: &[(&str, &str, &str, usize)] = &[
         (
             "../../test_data",
@@ -1837,14 +1839,12 @@ mod dijkstra_fixture_shape {
     /// a header changes that block's hash and this stops.
     #[test]
     fn every_rewritten_fixture_kept_its_header_and_its_transaction_count() {
-        let mut checked = 0;
-
         for (dir, name, hash, count) in FIXTURES {
             let raw = read(dir, name);
             let block = MultiEraBlock::decode(&raw).unwrap_or_else(|e| panic!("{name}: {e}"));
 
             assert_eq!(
-                block.hash().to_string(),
+                Hasher::<256>::hash(block.header().cbor()).to_string(),
                 *hash,
                 "{name}: the header is not the one the chain produced"
             );
@@ -1853,14 +1853,7 @@ mod dijkstra_fixture_shape {
                 *count,
                 "{name}: the rewrite changed how many transactions the block holds"
             );
-            checked += 1;
         }
-
-        assert_eq!(
-            checked,
-            FIXTURES.len(),
-            "every fixture named has to have been read"
-        );
     }
 
     /// The must-fire case for the verdict, and the reason this module exists.

@@ -378,9 +378,20 @@ where
             let chain = domain.read_chain();
 
             let mapper = interop::Mapper::new(NoInputs);
-            Ok(evaluate_tx(&domain, &chain, &tx_raw, |evaluation| {
-                tx_eval_to_u5c(evaluation, |r| mapper.map_redeemer(r))
-            }))
+            Ok(evaluate_tx(
+                &domain,
+                &chain,
+                &tx_raw,
+                |tx| {
+                    mapper
+                        .map_tx(tx)
+                        .common
+                        .and_then(|c| c.witnesses)
+                        .map(|w| w.redeemers)
+                        .unwrap_or_default()
+                },
+                |evaluation| tx_eval_to_u5c(evaluation, Clone::clone),
+            ))
         })
         .await?;
 

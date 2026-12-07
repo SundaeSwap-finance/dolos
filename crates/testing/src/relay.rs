@@ -6,7 +6,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::thread::JoinHandle;
 
-use pallas::network::facades::PeerServer;
+use pallas::network::facades::{PeerServer, DEFAULT_HANDSHAKE_TIMEOUT};
 use pallas::network::miniprotocols::blockfetch::{self, BlockRequest};
 use pallas::network::miniprotocols::chainsync::{ClientRequest, HeaderContent, N2NServer, Tip};
 use pallas::network::miniprotocols::keepalive;
@@ -163,7 +163,9 @@ impl Drop for Relay {
 
 async fn accept(listener: tokio::net::TcpListener, magic: u64, chain: Arc<Chain>) {
     loop {
-        let Ok(peer) = PeerServer::accept(&listener, magic).await else {
+        let Ok(peer) =
+            PeerServer::accept_with_timeout(&listener, magic, DEFAULT_HANDSHAKE_TIMEOUT).await
+        else {
             continue;
         };
 

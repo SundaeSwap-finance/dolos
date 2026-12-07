@@ -1,5 +1,5 @@
 use dolos_core::{mempool::MultiEraEvalReport, MempoolAwareUtxoStore};
-use pallas::ledger::traverse::{MultiEraRedeemer, MultiEraRedeemerTag, MultiEraTx};
+use pallas::ledger::traverse::{MultiEraRedeemerTag, MultiEraTx};
 
 use crate::prelude::*;
 
@@ -22,13 +22,14 @@ impl<R> TxEvaluation<R> {
 }
 
 /// Estimates a submitted transaction's script costs and minimum fee using
-/// ledger and mempool inputs, and gives them with the transaction's redeemers
-/// to `answer`.
-pub(super) fn evaluate_tx<D: Domain, T>(
+/// ledger and mempool inputs, and gives them with the transaction's redeemers,
+/// as `map` gives them in the transaction's order, to `answer`.
+pub(super) fn evaluate_tx<D: Domain, R, T>(
     domain: &D,
     chain: &D::Chain,
     cbor: &[u8],
-    answer: impl FnOnce(Result<TxEvaluation<MultiEraRedeemer<'_>>, DomainError>) -> T,
+    map: impl FnOnce(&MultiEraTx<'_>) -> Vec<R>,
+    answer: impl FnOnce(Result<TxEvaluation<R>, DomainError>) -> T,
 ) -> T {
     let (report, min_fee, tx) = match estimate(domain, chain, cbor) {
         Ok(estimated) => estimated,
@@ -36,8 +37,9 @@ pub(super) fn evaluate_tx<D: Domain, T>(
     };
     let redeemers = tx
         .redeemers()
-        .into_iter()
-        .map(|r| (r.multi_era_tag(), r.index(), r))
+        .iter()
+        .zip(map(&tx))
+        .map(|(r, mapped)| (r.multi_era_tag(), r.index(), mapped))
         .collect();
     answer(Ok(TxEvaluation {
         report,

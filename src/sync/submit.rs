@@ -304,7 +304,10 @@ mod tests {
     use dolos_core::builtin::EphemeralMempool;
     use dolos_redb3::mempool::RedbMempool;
     use gasket::framework::Worker as _;
-    use pallas::network::{facades::PeerServer, miniprotocols::txsubmission::Reply};
+    use pallas::network::{
+        facades::{PeerServer, DEFAULT_HANDSHAKE_TIMEOUT},
+        miniprotocols::txsubmission::Reply,
+    };
     use tokio::net::TcpListener;
 
     mod capture {
@@ -338,8 +341,10 @@ mod tests {
     }
 
     async fn connect(stage: &Stage, listener: &TcpListener) -> (Worker, PeerServer) {
-        let (worker, peer) =
-            tokio::join!(Worker::bootstrap(stage), PeerServer::accept(listener, 164));
+        let (worker, peer) = tokio::join!(
+            Worker::bootstrap(stage),
+            PeerServer::accept_with_timeout(listener, 164, DEFAULT_HANDSHAKE_TIMEOUT)
+        );
         let mut peer = peer.unwrap();
         peer.txsubmission().wait_for_init().await.unwrap();
         (worker.unwrap(), peer)
@@ -610,7 +615,10 @@ mod tests {
                 let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
                 let mut stage = Stage::new(listener.local_addr().unwrap().to_string(), 164, store);
                 let server = async {
-                    let mut peer = PeerServer::accept(&listener, 164).await.unwrap();
+                    let mut peer =
+                        PeerServer::accept_with_timeout(&listener, 164, DEFAULT_HANDSHAKE_TIMEOUT)
+                            .await
+                            .unwrap();
                     let server = peer.txsubmission();
                     server.wait_for_init().await.unwrap();
                     server

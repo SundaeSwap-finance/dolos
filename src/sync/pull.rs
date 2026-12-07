@@ -675,7 +675,7 @@ impl Stage {
 mod tests {
     use dolos_core::import::{seed_wal_from_state, WalSeed};
     use pallas::ledger::traverse::MultiEraBlock;
-    use pallas::network::facades::PeerServer;
+    use pallas::network::facades::{PeerServer, DEFAULT_HANDSHAKE_TIMEOUT};
 
     use super::*;
     use crate::adapters::StateStoreBackend;
@@ -1059,7 +1059,10 @@ mod tests {
         let served = parent.clone();
 
         let server = tokio::spawn(async move {
-            let mut server = PeerServer::accept(&listener, 164).await.unwrap();
+            let mut server =
+                PeerServer::accept_with_timeout(&listener, 164, DEFAULT_HANDSHAKE_TIMEOUT)
+                    .await
+                    .unwrap();
             let request = server.blockfetch().recv_while_idle().await.unwrap();
             server
                 .blockfetch()

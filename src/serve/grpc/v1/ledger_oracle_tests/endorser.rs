@@ -22,7 +22,7 @@ use pallas::{
     crypto::hash::{Hash, Hasher},
     ledger::traverse::MultiEraBlock,
     network::{
-        facades::PeerServer,
+        facades::{PeerServer, DEFAULT_HANDSHAKE_TIMEOUT},
         miniprotocols::{
             chainsync::{ClientRequest, Tip},
             Point,
@@ -403,7 +403,10 @@ async fn ranking_peer(parent: &[u8], block: &[u8], fetched: Vec<u8>) -> String {
     let address = listener.local_addr().unwrap().to_string();
 
     tokio::spawn(async move {
-        let mut server = PeerServer::accept(&listener, MAGIC).await.unwrap();
+        let mut server =
+            PeerServer::accept_with_timeout(&listener, MAGIC, DEFAULT_HANDSHAKE_TIMEOUT)
+                .await
+                .unwrap();
         let chainsync = server.chainsync();
         let asked = chainsync.recv_while_idle().await.unwrap();
         assert!(matches!(asked, Some(ClientRequest::Intersect(_))));

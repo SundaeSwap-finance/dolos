@@ -1,6 +1,6 @@
 use dolos_core::{config::RelayConfig, Driver as _};
 use futures_util::stream::FuturesUnordered;
-use pallas::network::facades::PeerServer;
+use pallas::network::facades::{PeerServer, DEFAULT_HANDSHAKE_TIMEOUT};
 use tokio::net::TcpListener;
 use tokio_util::{sync::CancellationToken, task::TaskTracker};
 use tracing::{debug, info, instrument, warn};
@@ -59,9 +59,13 @@ async fn accept_peer_connections<D: Domain, C: CancelToken>(
     info!(addr = &config.service.listen_address, "ouroboros listening");
 
     loop {
-        let peer = PeerServer::accept(&listener, config.network_magic)
-            .await
-            .map_err(|e| ServeError::Internal(e.into()))?;
+        let peer = PeerServer::accept_with_timeout(
+            &listener,
+            config.network_magic,
+            DEFAULT_HANDSHAKE_TIMEOUT,
+        )
+        .await
+        .map_err(|e| ServeError::Internal(e.into()))?;
 
         info!(
             from = ?peer.accepted_address(),
