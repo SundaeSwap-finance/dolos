@@ -197,13 +197,15 @@ fn proposed(table: VersionTable) -> Vec<u8> {
 /// The proposals whose replies the fixture records: the head's, and the head's
 /// with each defect a client could make in it.
 fn recorded_proposals(magic: u64) -> Vec<(&'static str, Vec<u8>)> {
-    let mut four_fields = proposal(magic);
-    for data in four_fields.values.values_mut() {
-        data.peras_support = None;
+    let mut five_fields = proposal(magic);
+    for (version, data) in five_fields.values.iter_mut() {
+        if *version >= LEIOS_MIN_VERSION {
+            data.peras_support = Some(false);
+        }
     }
     vec![
         ("head", proposed(proposal(magic))),
-        ("v16-four-fields", proposed(four_fields)),
+        ("v16-five-fields", proposed(five_fields)),
         ("other-magic", proposed(proposal(magic + 1))),
     ]
 }
@@ -509,7 +511,7 @@ mod tests {
             Reply::Accepted(version, data) => {
                 assert!(version >= LEIOS_MIN_VERSION, "accepted version {version}");
                 assert_eq!(data.network_magic, MAGIC);
-                assert!(data.peras_support.is_some(), "{data:?}");
+                assert!(data.peras_support.is_none(), "{data:?}");
             }
             Reply::VersionMismatch(versions) => {
                 panic!("the node offers none of the versions, only {versions:?}")
@@ -527,9 +529,9 @@ mod tests {
     fn the_node_refuses_each_defective_proposal() {
         assert!(matches!(reply_named("head"), Reply::Accepted(16, _)));
         assert!(
-            !matches!(reply_named("v16-four-fields"), Reply::Accepted(16, _)),
+            !matches!(reply_named("v16-five-fields"), Reply::Accepted(16, _)),
             "{:?}",
-            reply_named("v16-four-fields")
+            reply_named("v16-five-fields")
         );
         assert!(
             matches!(reply_named("other-magic"), Reply::Refused(..)),
@@ -600,7 +602,7 @@ mod tests {
         let session = session(transport, &peer, MAGIC, &[certified]).await;
 
         assert!(
-            matches!(&session.handshake, Handshake::Leios(16, data) if data.peras_support == Some(false)),
+            matches!(&session.handshake, Handshake::Leios(16, data) if data.peras_support.is_none()),
             "{}",
             session.handshake
         );
