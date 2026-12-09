@@ -21,6 +21,7 @@
 
 ## Verification
 
-- [ ] `cargo clippy --workspace --all-targets --all-features`
+- [ ] `cargo +nightly fmt --all -- --check`
+- [ ] `cargo clippy --workspace --all-targets --all-features -- -D warnings`
 - [ ] `cargo test --workspace --all-targets`
-- [ ] `cargo test --workspace --all-features --exclude dolos-minibf --exclude dolos-minikupo --exclude dolos-trp`
+- [ ] `cargo test --workspace --all-targets --all-features --exclude dolos-minibf --exclude dolos-minikupo --exclude dolos-trp`

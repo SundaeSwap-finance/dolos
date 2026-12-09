@@ -3,6 +3,9 @@ name: Public Surface Check
 on:
   pull_request:
     types: [opened, synchronize, reopened, edited]
+  # Required checks on a merge-queued branch must also report on merge_group;
+  # the diff was already checked on the PR, so merge_group is a no-op pass.
+  merge_group:
 
 permissions:
   contents: read
@@ -12,41 +15,70 @@ concurrency:
   group: surface-check-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # Advisory while dogfooding. Set to "true" to fail CI when a surface-changing
+  # PR leaves `## Public Surface Impact` missing or unfilled.
+  REQUIRE_JUSTIFICATION: "false"
+
 jobs:
   surface-diff:
     name: Public Surface Diff
     runs-on: ubuntu-latest
     steps:
+      - name: Skip on merge_group
+        if: github.event_name == 'merge_group'
+        run: echo "Surface check runs on pull_request; passing on merge_group."
+
       - uses: actions/checkout@v4
+        if: github.event_name == 'pull_request'
         with:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Run surface_diff unit tests
+        if: github.event_name == 'pull_request'
+        run: python3 -m unittest discover -s .github/scripts -p 'test_*.py' -v
+
       - name: Write PR body to temp file
+        if: github.event_name == 'pull_request'
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
         run: |
           printf '%s' "$PR_BODY" > /tmp/pr_body.md
 
       - name: Run 3-bucket surface diff
+        if: github.event_name == 'pull_request'
         id: diff
         run: |
+          set +e
           python3 .github/scripts/surface_diff.py diff \
             "${{ github.event.pull_request.base.sha }}" \
             "${{ github.event.pull_request.head.sha }}" \
-            --format markdown \
-            --check-pr-body /tmp/pr_body.md \
-            > /tmp/surface_report.md || echo "justification_failed=true" >> "$GITHUB_OUTPUT"
+            --markdown-out /tmp/surface_report.md \
+            --json-out /tmp/surface_report.json \
+            --check-pr-body /tmp/pr_body.md
+          rc=$?
+          set -e
 
-          python3 .github/scripts/surface_diff.py diff \
-            "${{ github.event.pull_request.base.sha }}" \
-            "${{ github.event.pull_request.head.sha }}" \
-            --format json \
-            > /tmp/surface_report.json
+          if [ "$rc" -ne 0 ] && [ "$rc" -ne 2 ]; then
+            echo "surface_diff.py failed unexpectedly with exit code $rc" >&2
+            exit "$rc"
+          fi
+
+          if [ "$rc" -eq 2 ]; then
+            echo "justification_failed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "justification_failed=false" >> "$GITHUB_OUTPUT"
+          fi
 
           cat /tmp/surface_report.md >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Post or update sticky PR comment
+      - name: Post or update sticky PR comment (same-repo PRs only)
+        # Fork PRs receive a read-only GITHUB_TOKEN on `pull_request`; they still
+        # get the full report in $GITHUB_STEP_SUMMARY without failing with HTTP 403.
+        if: >-
+          github.event_name == 'pull_request'
+          && github.event.pull_request.head.repo.full_name == github.repository
         uses: actions/github-script@v7
         with:
           script: |
@@ -81,17 +113,28 @@ jobs:
               });
             }
 
-            // Best-effort surface:* labeling (skipped silently if labels don't exist yet)
+            // Sync surface:* labels only when those labels already exist in the repo
+            // (avoids GitHub auto-creating unstyled default labels).
             try {
               const report = JSON.parse(fs.readFileSync('/tmp/surface_report.json', 'utf8'));
               const managed = new Set(['surface:none', 'surface:user', 'surface:core', 'surface:storage']);
-              const desired = new Set(report.labels || []);
+              const repoLabels = await github.paginate(github.rest.issues.listLabelsForRepo, {
+                owner,
+                repo,
+                per_page: 100,
+              });
+              const existingRepoLabels = new Set(repoLabels.map((l) => l.name));
+              const desired = new Set(
+                (report.labels || []).filter((name) => existingRepoLabels.has(name))
+              );
+
               const { data: current } = await github.rest.issues.listLabelsOnIssue({
                 owner,
                 repo,
                 issue_number,
               });
               const currentNames = new Set(current.map((l) => l.name));
+
               for (const name of currentNames) {
                 if (managed.has(name) && !desired.has(name)) {
                   await github.rest.issues.removeLabel({ owner, repo, issue_number, name });
@@ -104,3 +147,12 @@ jobs:
             } catch (err) {
               core.info(`Skipping surface:* label sync: ${err.message}`);
             }
+
+      - name: Enforce PR justification (when REQUIRE_JUSTIFICATION=true)
+        if: >-
+          github.event_name == 'pull_request'
+          && env.REQUIRE_JUSTIFICATION == 'true'
+          && steps.diff.outputs.justification_failed == 'true'
+        run: |
+          echo "Public surface changed without a filled-in '## Public Surface Impact' justification." >&2
+          exit 1
