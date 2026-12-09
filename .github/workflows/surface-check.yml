@@ -1,0 +1,106 @@
+name: Public Surface Check
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: surface-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  surface-diff:
+    name: Public Surface Diff
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Write PR body to temp file
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          printf '%s' "$PR_BODY" > /tmp/pr_body.md
+
+      - name: Run 3-bucket surface diff
+        id: diff
+        run: |
+          python3 .github/scripts/surface_diff.py diff \
+            "${{ github.event.pull_request.base.sha }}" \
+            "${{ github.event.pull_request.head.sha }}" \
+            --format markdown \
+            --check-pr-body /tmp/pr_body.md \
+            > /tmp/surface_report.md || echo "justification_failed=true" >> "$GITHUB_OUTPUT"
+
+          python3 .github/scripts/surface_diff.py diff \
+            "${{ github.event.pull_request.base.sha }}" \
+            "${{ github.event.pull_request.head.sha }}" \
+            --format json \
+            > /tmp/surface_report.json
+
+          cat /tmp/surface_report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Post or update sticky PR comment
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const body = fs.readFileSync('/tmp/surface_report.md', 'utf8');
+            const marker = '<!-- dolos-surface-diff -->';
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner,
+              repo,
+              issue_number,
+            });
+            const existing = comments.find(
+              (c) => c.user.type === 'Bot' && c.body && c.body.includes(marker)
+            );
+
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner,
+                repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number,
+                body,
+              });
+            }
+
+            // Best-effort surface:* labeling (skipped silently if labels don't exist yet)
+            try {
+              const report = JSON.parse(fs.readFileSync('/tmp/surface_report.json', 'utf8'));
+              const managed = new Set(['surface:none', 'surface:user', 'surface:core', 'surface:storage']);
+              const desired = new Set(report.labels || []);
+              const { data: current } = await github.rest.issues.listLabelsOnIssue({
+                owner,
+                repo,
+                issue_number,
+              });
+              const currentNames = new Set(current.map((l) => l.name));
+              for (const name of currentNames) {
+                if (managed.has(name) && !desired.has(name)) {
+                  await github.rest.issues.removeLabel({ owner, repo, issue_number, name });
+                }
+              }
+              const toAdd = [...desired].filter((name) => !currentNames.has(name));
+              if (toAdd.length > 0) {
+                await github.rest.issues.addLabels({ owner, repo, issue_number, labels: toAdd });
+              }
+            } catch (err) {
+              core.info(`Skipping surface:* label sync: ${err.message}`);
+            }
