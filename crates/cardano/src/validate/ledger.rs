@@ -22,7 +22,7 @@ use pallas_validate::utils::{
 
 use crate::model::{
     drep_to_entity_key, AccountState, CommitteeAuthorization, DRepState, FixedNamespace as _,
-    GovState, PParamKind, PoolState, ProposalAction, ProposalState,
+    GovState, PParamKind, PoolParams, PoolState, ProposalAction, ProposalState,
 };
 
 /// The parameters whose change the stake pools vote on.
@@ -114,15 +114,21 @@ pub(crate) fn account_balance(
         .ok_or_else(|| unavailable("recorded withdrawals exceed rewards"))
 }
 
-/// The registered pool a stored pool is, by the VRF key hashes of its live and
-/// scheduled parameters.
+/// The hash of the BLS key a stored parameter set holds.
+fn bls_key(params: &PoolParams) -> Option<BlsVerKeyHash> {
+    BlsVerKeyHash::from_key(&params.bls_key.as_ref()?.bls_pubkey)
+}
+
+/// The registered pool a stored pool is, by the VRF key hashes and BLS key
+/// hashes of its live and scheduled parameters.
 pub(crate) fn registered_pool(pool: &PoolState) -> Option<DijkstraPool> {
     let live = pool.snapshot.live().filter(|x| !x.is_retired)?;
+    let next = pool.snapshot.next();
     Some(DijkstraPool {
         vrf: live.params.vrf_keyhash,
-        future_vrf: pool.snapshot.next().map(|x| x.params.vrf_keyhash),
-        bls: None,
-        future_bls: None,
+        future_vrf: next.map(|x| x.params.vrf_keyhash),
+        bls: bls_key(&live.params),
+        future_bls: next.and_then(|x| bls_key(&x.params)),
     })
 }
 
@@ -194,8 +200,12 @@ impl<D: Domain> DijkstraLedgerState for StoredLedger<'_, D> {
             .count() as u64)
     }
 
-    fn bls_key_registered(&self, _key: &BlsVerKeyHash) -> Result<bool, ValidationError> {
-        Ok(false)
+    fn bls_key_registered(&self, key: &BlsVerKeyHash) -> Result<bool, ValidationError> {
+        Ok(self
+            .pools()?
+            .iter()
+            .filter_map(registered_pool)
+            .any(|pool| pool.bls == Some(*key) || pool.future_bls == Some(*key)))
     }
 
     fn latest_pool_params(
@@ -284,5 +294,86 @@ impl<D: Domain> DijkstraLedgerState for StoredLedger<'_, D> {
             .constitution
             .as_ref()
             .and_then(|x| x.guardrail_script))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use pallas::ledger::primitives::{conway::RationalNumber, dijkstra::BlsKey};
+
+    use super::*;
+    use crate::model::{EpochValue, PoolSnapshot};
+
+    /// The active BLS key of pool cd090e in ledger record 1047 and the hash the
+    /// ledger holds for it.
+    const ACTIVE_KEY: &str = "121649f47f402f9ee82952e7f84f297e3930228e5bb8dc11082beeb4240472be227dfe778bc761df5277d9b17ed9f93303756ef4f79424f06a289850ac31350b6b6ce15d8fbd6ce3698460f7f6089fc1c5fcdc8de7a3cf68a42f805e5aa80e8b07fefb2186e1a8b5c8aa897110a214d0e45005664b9d74b509d7ed56df8e102bbde891672b9eabb14c20e16fb85019780e91075ad2b336cedb8961b93323e947435fdc7f46da01e9e7df9e8c997c30e9b7e3679ae31b3678219dfdd98147844b";
+    const ACTIVE_HASH: &str = "4404abc6655e51a89fcc3eabe612318317aa06959132dfcc3cf7ff9520f1a086";
+
+    /// The future BLS key of pool cd090e in ledger record 1047 and the hash the
+    /// ledger holds for it.
+    const FUTURE_KEY: &str = "11fc2c4acca9536e2b05d089161456cf33b7a6053eea9dd601d96f07ff324e4ed0638a20ae9701639d23892bcfc31d2a175f8a3fb30106dea222ed733e28984f91ee314bb0ea51d49bc2a502d247d31de372f0242983caef6e4ae65e4d3250e9015e7163ec7f0bc066d22a9698b5d4cb5eabc1a8c07d6254150b57ef4839aa74845142a219ccb3b406118b7b15ad21540ddb24294f5ef35567bb3c5e5ea73f786c0aa4a887b9506b09ce6d08fb6ae0c25fb91abf79c0ad698a24afad342f048f";
+    const FUTURE_HASH: &str = "486997f535ee27bf550abffc250a2c02937e036e43267afb7fd1658bdb5b25b4";
+
+    fn hex_of(hash: Option<BlsVerKeyHash>) -> Option<String> {
+        hash.map(hex::encode)
+    }
+
+    fn params(vrf: u8, bls: Option<&str>) -> PoolParams {
+        PoolParams {
+            vrf_keyhash: Hash::from([vrf; 32]),
+            pledge: 10,
+            cost: 20,
+            margin: RationalNumber {
+                numerator: 1,
+                denominator: 2,
+            },
+            reward_account: [[0xe0].as_slice(), &[3; 28]].concat(),
+            pool_owners: vec![Hash::from([4; 28])],
+            relays: vec![],
+            pool_metadata: None,
+            bls_key: bls.map(|key| BlsKey {
+                bls_pubkey: hex::decode(key).unwrap().into(),
+                bls_possession_proof: vec![0; 96].into(),
+            }),
+        }
+    }
+
+    fn pool(live: PoolParams, retired: bool, next: Option<PoolParams>) -> PoolState {
+        let snapshot = |params| PoolSnapshot {
+            is_retired: retired,
+            blocks_minted: 0,
+            params,
+            is_new: false,
+        };
+        let mut value = EpochValue::with_live(5, snapshot(live));
+        value.schedule(5, next.map(snapshot));
+        PoolState {
+            operator: Hash::from([1; 28]),
+            snapshot: value,
+            blocks_minted_total: 0,
+            register_slot: 0,
+            retiring_epoch: None,
+            deposit: 0,
+        }
+    }
+
+    #[test]
+    fn a_pool_without_bls_keys_holds_none() {
+        let registered = registered_pool(&pool(params(1, None), false, None)).unwrap();
+        assert_eq!((registered.bls, registered.future_bls), (None, None));
+    }
+
+    #[test]
+    fn a_pool_holds_the_ledger_hashes_of_its_live_and_scheduled_bls_keys() {
+        let stored = pool(
+            params(1, Some(ACTIVE_KEY)),
+            false,
+            Some(params(2, Some(FUTURE_KEY))),
+        );
+        let registered = registered_pool(&stored).unwrap();
+        assert_eq!(
+            (hex_of(registered.bls), hex_of(registered.future_bls)),
+            (Some(ACTIVE_HASH.into()), Some(FUTURE_HASH.into()))
+        );
     }
 }
