@@ -69,7 +69,6 @@ refused[DijkstraInvalidCertificate("DRep already registered")] | leaves Dijkstra
 refused[DijkstraInvalidCertificate("DRep deposit")] | leaves DijkstraDRepIncorrectDeposit | reads top.k4,sub.k4
 refused[DijkstraInvalidCertificate("DRep not registered")] | leaves DijkstraDRepNotRegistered | reads top.k4,sub.k4
 refused[DijkstraInvalidCertificate("DRep refund")] | leaves DijkstraDRepIncorrectRefund | reads top.k4,sub.k4
-refused[DijkstraInvalidCertificate("pool cost below the minimum")] | unrepresentable because the Dijkstra pool rule has no minimum pool cost
 refused[DijkstraInvalidCertificate("pool metadata hash too big")] | leaves PoolMedataHashTooBig | reads top.k4,sub.k4
 refused[DijkstraInvalidCertificate("pool not registered")] | leaves StakePoolNotRegisteredOnKeyPOOL | reads top.k4,sub.k4
 refused[DijkstraInvalidCertificate("pool retirement epoch")] | leaves StakePoolRetirementWrongEpochPOOL | reads top.k4,sub.k4
