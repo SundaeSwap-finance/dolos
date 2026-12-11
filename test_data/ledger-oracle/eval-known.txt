@@ -1,7 +1,9 @@
 mut#12922 top Guarding#0 couldn't evaluate phase-2 script: extraneous redeemer
 mut#23163 top Spend#0 couldn't evaluate phase-2 script: missing and/or unexpected validator(s) and/or redeemer(s) Missing Cert[0] Unexpected ø
-mut#63451 top Propose#1 couldn't evaluate phase-2 script: missing and/or unexpected validator(s) and/or redeemer(s) Missing Propose[0] Unexpected ø
-mut#63451 top Propose#2 couldn't evaluate phase-2 script: missing and/or unexpected validator(s) and/or redeemer(s) Missing Propose[0] Unexpected ø
+mut#63347 top Propose#0 couldn't evaluate phase-2 script: missing and/or unexpected validator(s) and/or redeemer(s) Missing Propose[2] Unexpected ø
+mut#63347 top Propose#1 couldn't evaluate phase-2 script: missing and/or unexpected validator(s) and/or redeemer(s) Missing Propose[2] Unexpected ø
+mut#64043 top Propose#1 couldn't evaluate phase-2 script: missing and/or unexpected validator(s) and/or redeemer(s) Missing Propose[0] Unexpected ø
+mut#64043 top Propose#2 couldn't evaluate phase-2 script: missing and/or unexpected validator(s) and/or redeemer(s) Missing Propose[0] Unexpected ø
 mut#1001040 top Spend#0 couldn't evaluate phase-2 script: missing required script Script 8731b2640d6af7e7931548aeb59fd3cddcd544234eaefbe6e110e62e
 mut#1001346 top Spend#0 couldn't evaluate phase-2 script: missing required script Script 2090a1afc08a9c4abc6035064edf1b1b2c96d099aac7dfecdf79aede
 mut#1002002 top Guarding#0 couldn't evaluate phase-2 script: extraneous redeemer
@@ -82,32 +84,32 @@ ic#3168 top Spend#0 couldn't evaluate phase-2 script: invalid native Dijkstra ev
 ic#3171 top Spend#1 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: Byron address
 ic#3174 top Spend#0 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: Byron address
 ic#3177 top Spend#1 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: Byron address
-ic#10213 top Propose#0 couldn't evaluate phase-2 script: cost model not found for language Language PlutusV3
-ic#10252 top Spend#0 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: inline datum
-ic#10271 top Spend#1 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: inputs that are also reference inputs
-ic#10283 top Spend#2 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: inputs that are also reference inputs
-ic#10290 top Spend#1 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: treasury value
-ic#10297 top Spend#1 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: votes
-ic#10301 top Spend#0 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: proposal procedures
-ic#10304 top Spend#0 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: treasury donation
-ic#10320 top Spend#1 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: certificate kind
-ic#10326 top Spend#1 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: certificate kind
-ic#10329 top Spend#0 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: certificate kind
-ic#10332 top Spend#1 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: certificate kind
-ic#10335 top Spend#1 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: certificate kind
-ic#10341 top Spend#1 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: certificate kind
-ic#10347 top Spend#1 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: certificate kind
-ic#10351 top Spend#1 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: treasury value
-ic#10358 top Spend#1 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: votes
-ic#10362 top Spend#0 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: proposal procedures
-ic#10365 top Spend#0 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: treasury donation
-ic#10381 top Spend#1 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: certificate kind
-ic#10387 top Spend#0 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: certificate kind
-ic#10390 top Spend#0 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: certificate kind
-ic#10393 top Spend#1 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: certificate kind
-ic#10396 top Spend#1 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: certificate kind
-ic#10402 top Spend#1 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: certificate kind
-ic#10408 top Spend#1 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: certificate kind
+ic#10200 top Propose#0 couldn't evaluate phase-2 script: cost model not found for language Language PlutusV3
+ic#10239 top Spend#0 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: inline datum
+ic#10258 top Spend#1 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: inputs that are also reference inputs
+ic#10270 top Spend#2 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: inputs that are also reference inputs
+ic#10277 top Spend#1 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: treasury value
+ic#10284 top Spend#1 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: votes
+ic#10288 top Spend#0 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: proposal procedures
+ic#10291 top Spend#0 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: treasury donation
+ic#10307 top Spend#1 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: certificate kind
+ic#10313 top Spend#1 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: certificate kind
+ic#10316 top Spend#0 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: certificate kind
+ic#10319 top Spend#1 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: certificate kind
+ic#10322 top Spend#1 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: certificate kind
+ic#10328 top Spend#1 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: certificate kind
+ic#10334 top Spend#1 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: certificate kind
+ic#10338 top Spend#1 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: treasury value
+ic#10345 top Spend#1 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: votes
+ic#10349 top Spend#0 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: proposal procedures
+ic#10352 top Spend#0 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: treasury donation
+ic#10368 top Spend#1 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: certificate kind
+ic#10374 top Spend#0 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: certificate kind
+ic#10377 top Spend#0 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: certificate kind
+ic#10380 top Spend#1 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: certificate kind
+ic#10383 top Spend#1 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: certificate kind
+ic#10389 top Spend#1 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: certificate kind
+ic#10395 top Spend#1 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: certificate kind
 supp#136 top Spend#0 couldn't evaluate phase-2 script: Dijkstra time translation: slot 5184000 is at or past the forecast horizon 5184000
 supp#179 top Spend#1 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: script guards
 supp#189 top Spend#1 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: required top-level guards

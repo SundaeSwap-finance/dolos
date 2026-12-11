@@ -338,7 +338,7 @@ mod tests {
         let total = records.len();
         let runs = split(records);
         let held: usize = runs.iter().map(|r| r.records().len()).sum();
-        assert_eq!((held, total), (10487, 10487));
+        assert_eq!((held, total), (10474, 10474));
     }
 
     #[test]

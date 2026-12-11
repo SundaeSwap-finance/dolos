@@ -90,12 +90,14 @@ recordTo ::
   Either (NE.NonEmpty (PredicateFailure (EraRule "LEDGER" E))) (State (EraRule "LEDGER" E), [Event (EraRule "LEDGER" E)]) ->
   ImpM t ()
 recordTo mutants out g trc@(TRC (env, _, _)) res
-  | pvMajor (ledgerPp env ^. ppProtocolVersionL) > eraProtVerHigh @E = pure ()
+  | major < eraProtVerLow @E || major > eraProtVerHigh @E = pure ()
   | otherwise = do
       parent <- dumpRecord out g trc res
       case (mutants, parent) of
         (Just m, Just (n, bytes)) -> liftIO (writeMutants m out g trc (fmap fst res) n bytes)
         _ -> pure ()
+  where
+    major = pvMajor (ledgerPp env ^. ppProtocolVersionL)
 
 -- | Appends one mutant per operator with a site to the writer's mutant file, and each mutant that cannot be built to its skip file.
 writeMutants ::
