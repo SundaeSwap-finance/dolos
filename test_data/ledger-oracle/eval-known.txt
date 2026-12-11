@@ -1,4 +1,10 @@
+mut#12350 top Spend#0 couldn't evaluate phase-2 script: missing required script Script dd9849ea907bc9bd9fc372d5d3e4e252d7a35d3b461c04e25d3b93ef
 mut#12922 top Guarding#0 couldn't evaluate phase-2 script: extraneous redeemer
+mut#12954 top Spend#0 couldn't evaluate phase-2 script: extraneous redeemer
+mut#12954 top Guarding#0 couldn't evaluate phase-2 script: extraneous redeemer
+mut#13002 top Spend#1 couldn't evaluate phase-2 script: extraneous redeemer
+mut#13002 top Spend#2 couldn't evaluate phase-2 script: extraneous redeemer
+mut#13002 top Guarding#0 couldn't evaluate phase-2 script: extraneous redeemer
 mut#23163 top Spend#0 couldn't evaluate phase-2 script: missing and/or unexpected validator(s) and/or redeemer(s) Missing Cert[0] Unexpected ø
 mut#63347 top Propose#0 couldn't evaluate phase-2 script: missing and/or unexpected validator(s) and/or redeemer(s) Missing Propose[2] Unexpected ø
 mut#63347 top Propose#1 couldn't evaluate phase-2 script: missing and/or unexpected validator(s) and/or redeemer(s) Missing Propose[2] Unexpected ø
@@ -36,20 +42,27 @@ ic#2143 sub0 Spend#0 couldn't evaluate phase-2 script: invalid native Dijkstra e
 ic#2146 sub0 Spend#0 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: Plutus V1 to V3 script in a subtransaction
 ic#2152 sub0 Spend#0 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: Plutus V1 to V3 script in a subtransaction
 ic#2152 sub0 Mint#2 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: Plutus V1 to V3 script in a subtransaction
+ic#2155 sub0 Spend#0 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: Plutus V1 to V3 script in a subtransaction
 ic#2158 sub0 Spend#0 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: Plutus V1 to V3 script in a subtransaction
+ic#2161 sub0 Spend#0 couldn't evaluate phase-2 script: decoding error Decoder error unexpected type string at position 0: expected bytes (definite length)
 ic#2168 sub0 Spend#0 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: Plutus V1 to V3 script in a subtransaction
 ic#2171 sub0 Spend#0 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: Plutus V1 to V3 script in a subtransaction
 ic#2177 sub0 Spend#0 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: Plutus V1 to V3 script in a subtransaction
 ic#2177 sub0 Mint#2 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: Plutus V1 to V3 script in a subtransaction
+ic#2180 sub0 Spend#0 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: Plutus V1 to V3 script in a subtransaction
 ic#2183 sub0 Spend#0 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: Plutus V1 to V3 script in a subtransaction
+ic#2186 sub0 Spend#0 couldn't evaluate phase-2 script: decoding error Decoder error unexpected type string at position 0: expected bytes (definite length)
 ic#2193 sub0 Spend#0 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: Plutus V1 to V3 script in a subtransaction
 ic#2196 sub0 Spend#0 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: Plutus V1 to V3 script in a subtransaction
 ic#2202 sub0 Spend#0 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: Plutus V1 to V3 script in a subtransaction
 ic#2202 sub0 Mint#2 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: Plutus V1 to V3 script in a subtransaction
+ic#2205 sub0 Spend#0 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: Plutus V1 to V3 script in a subtransaction
 ic#2208 sub0 Spend#0 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: Plutus V1 to V3 script in a subtransaction
+ic#2211 sub0 Spend#0 couldn't evaluate phase-2 script: decoding error Decoder error unexpected type string at position 0: expected bytes (definite length)
 ic#2218 sub0 Spend#0 couldn't evaluate phase-2 script: missing required datum Datum e88bd757ad5b9bedf372d8d3f0cf6c962a469db61a265f6418e1ffed86da29ec
 ic#2227 sub0 Spend#0 couldn't evaluate phase-2 script: extraneous redeemer
 ic#2227 sub0 Mint#2 couldn't evaluate phase-2 script: extraneous redeemer
+ic#2236 sub0 Spend#0 couldn't evaluate phase-2 script: decoding error Decoder error unexpected type string at position 0: expected bytes (definite length)
 ic#2732 top Spend#0 couldn't evaluate phase-2 script: cost model not found for language Language PlutusV1
 ic#2743 top Spend#0 couldn't evaluate phase-2 script: Dijkstra time translation: slot 18446744073709551615 is at or past the forecast horizon 5184000
 ic#2778 top Spend#0 couldn't evaluate phase-2 script: cost model not found for language Language PlutusV2
@@ -71,12 +84,15 @@ ic#3026 top Mint#0 couldn't evaluate phase-2 script: extraneous redeemer
 ic#3035 top Spend#0 couldn't evaluate phase-2 script: missing required datum Datum e88bd757ad5b9bedf372d8d3f0cf6c962a469db61a265f6418e1ffed86da29ec
 ic#3047 top Mint#0 couldn't evaluate phase-2 script: extraneous redeemer
 ic#3095 top Spend#1 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: inline datum
+ic#3098 top Spend#0 couldn't evaluate phase-2 script: decoding error Decoder error unexpected type string at position 0: expected bytes (definite length)
 ic#3102 top Spend#1 couldn't evaluate phase-2 script: extraneous redeemer
 ic#3102 top Mint#2 couldn't evaluate phase-2 script: extraneous redeemer
 ic#3116 top Spend#1 couldn't evaluate phase-2 script: missing required datum Datum 4baa280fae4e875a2d9e8b32cc8958bfb5953b86080b50b024bae00d5ea2d270
+ic#3119 top Spend#0 couldn't evaluate phase-2 script: decoding error Decoder error unexpected type string at position 0: expected bytes (definite length)
 ic#3123 top Spend#0 couldn't evaluate phase-2 script: extraneous redeemer
 ic#3123 top Mint#2 couldn't evaluate phase-2 script: extraneous redeemer
 ic#3137 top Spend#1 couldn't evaluate phase-2 script: missing required datum Datum 4baa280fae4e875a2d9e8b32cc8958bfb5953b86080b50b024bae00d5ea2d270
+ic#3140 top Spend#1 couldn't evaluate phase-2 script: decoding error Decoder error unexpected type string at position 0: expected bytes (definite length)
 ic#3144 top Spend#0 couldn't evaluate phase-2 script: extraneous redeemer
 ic#3144 top Mint#2 couldn't evaluate phase-2 script: extraneous redeemer
 ic#3158 top Spend#0 couldn't evaluate phase-2 script: missing required datum Datum 4baa280fae4e875a2d9e8b32cc8958bfb5953b86080b50b024bae00d5ea2d270
@@ -85,6 +101,7 @@ ic#3171 top Spend#1 couldn't evaluate phase-2 script: invalid native Dijkstra ev
 ic#3174 top Spend#0 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: Byron address
 ic#3177 top Spend#1 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: Byron address
 ic#10200 top Propose#0 couldn't evaluate phase-2 script: cost model not found for language Language PlutusV3
+ic#10211 top Mint#0 couldn't evaluate phase-2 script: cost model not found for language Language PlutusV3
 ic#10239 top Spend#0 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: inline datum
 ic#10258 top Spend#1 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: inputs that are also reference inputs
 ic#10270 top Spend#2 couldn't evaluate phase-2 script: invalid native Dijkstra evaluation: inputs that are also reference inputs
