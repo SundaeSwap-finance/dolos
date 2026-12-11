@@ -13,8 +13,9 @@ use pallas::{
 };
 use pallas_validate::utils::{
     dijkstra_state::{
-        DijkstraAccount, DijkstraCommitteeAuth, DijkstraDRep, DijkstraGovRoots,
-        DijkstraLedgerState, DijkstraPool, DijkstraProposal, DijkstraProposalAction,
+        BlsVerKeyHash, DijkstraAccount, DijkstraCommitteeAuth, DijkstraDRep, DijkstraGovRoots,
+        DijkstraLedgerState, DijkstraPool, DijkstraPoolParams, DijkstraProposal,
+        DijkstraProposalAction,
     },
     ValidationError,
 };
@@ -120,6 +121,8 @@ pub(crate) fn registered_pool(pool: &PoolState) -> Option<DijkstraPool> {
     Some(DijkstraPool {
         vrf: live.params.vrf_keyhash,
         future_vrf: pool.snapshot.next().map(|x| x.params.vrf_keyhash),
+        bls: None,
+        future_bls: None,
     })
 }
 
@@ -189,6 +192,17 @@ impl<D: Domain> DijkstraLedgerState for StoredLedger<'_, D> {
             .filter_map(registered_pool)
             .filter(|pool| pool.vrf == *vrf || pool.future_vrf == Some(*vrf))
             .count() as u64)
+    }
+
+    fn bls_key_registered(&self, _key: &BlsVerKeyHash) -> Result<bool, ValidationError> {
+        Ok(false)
+    }
+
+    fn latest_pool_params(
+        &self,
+        _operator: &Hash<28>,
+    ) -> Result<Option<DijkstraPoolParams>, ValidationError> {
+        Ok(None)
     }
 
     fn drep(&self, credential: &StakeCredential) -> Result<Option<DijkstraDRep>, ValidationError> {
