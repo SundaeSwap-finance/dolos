@@ -93,7 +93,13 @@ type DijkstraKeys = Option<Vec<&'static str>>;
 /// parameter update holds a value for, with every field of the ledger's update
 /// named so that a field it gains fails to compile.
 macro_rules! dijkstra_keys {
-    (@ledger $update:expr; [$($conway:ident),+]; $($name:ident),+) => {{
+    (@field $update:ident $name:ident) => {
+        $update.$name
+    };
+    (@field $update:ident $name:ident $message:ident) => {
+        $update.$message
+    };
+    (@ledger $update:expr; [$($conway:ident),+]; $($name:ident $(= $message:ident)?),+) => {{
         let pallas::ledger::primitives::dijkstra::ProtocolParamUpdate {
             $($conway: _,)+
             $($name,)+
@@ -104,10 +110,10 @@ macro_rules! dijkstra_keys {
         })+
         keys
     }};
-    (@message $update:expr; [$($conway:ident),+]; $($name:ident),+) => {{
+    (@message $update:expr; [$($conway:ident),+]; $($name:ident $(= $message:ident)?),+) => {{
         let update = $update;
         let mut keys = vec![];
-        $(if update.$name.is_some() {
+        $(if dijkstra_keys!(@field update $name $($message)?).is_some() {
             keys.push(stringify!($name));
         })+
         keys
@@ -168,7 +174,7 @@ macro_rules! dijkstra_keys {
             peras_target_committee_size,
             peras_bootstrap_round,
             peras_quorum_threshold_safety_margin,
-            ref_inputs_cost_per_multi_asset_policy,
+            ref_inputs_cost_per_multi_asset_byte = ref_inputs_cost_per_multi_asset_policy,
             ref_inputs_cost_per_datum_byte
         )
     };
