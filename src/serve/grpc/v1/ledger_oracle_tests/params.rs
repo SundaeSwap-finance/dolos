@@ -46,16 +46,44 @@ type SeedFn = fn(&Canon) -> Vec<P>;
 /// The ledger parameter value ReadParams serves.
 type ServedFn = fn(&u5c::PParams) -> Canon;
 
+/// The value ReadParams serves for a ledger parameter value.
+type LedgerFn = fn(Canon) -> Canon;
+
 /// How one ledger parameter is seeded into Dolos and read back from ReadParams.
 struct Param {
     key: &'static str,
     seed: SeedFn,
     served: ServedFn,
+    ledger: LedgerFn,
 }
 
 impl Param {
     const fn new(key: &'static str, seed: SeedFn, served: ServedFn) -> Param {
-        Param { key, seed, served }
+        Param {
+            key,
+            seed,
+            served,
+            ledger: unchanged,
+        }
+    }
+
+    const fn compared_as(self, ledger: LedgerFn) -> Param {
+        Param { ledger, ..self }
+    }
+}
+
+fn unchanged(c: Canon) -> Canon {
+    c
+}
+
+/// The value ReadParams serves for a ledger ratio, which is the widest
+/// numerator the UTxO RPC field holds over one when the ratio is at or past it.
+fn widest_fitting(c: Canon) -> Canon {
+    let widest = i128::from(i32::MAX);
+    match c {
+        Canon::Int(n) if n >= widest => Canon::Int(widest),
+        Canon::Ratio(n, d) if n >= widest * d => Canon::Int(widest),
+        other => other,
     }
 }
 
@@ -271,8 +299,8 @@ fn served_version(p: &u5c::PParams) -> Canon {
 
 /// Builds the parameter table from each key's seed and served forms.
 macro_rules! params {
-    ($($key:literal => ($seed:expr, $served:expr $(,)?)),* $(,)?) => {
-        [$(Param::new($key, $seed, $served)),*]
+    ($($key:literal => ($seed:expr, $served:expr $(, compared_as $ledger:expr)? $(,)?)),* $(,)?) => {
+        [$(Param::new($key, $seed, $served)$(.compared_as($ledger))?),*]
     };
 }
 
@@ -372,6 +400,7 @@ static PARAMS: [Param; 54] = params! {
                 })]
             },
             |p| rat(&p.max_pledge_leverage),
+            compared_as widest_fitting,
         ),
         "maxRefScriptSizePerBlock" => (
             |c| vec![P::MaxRefScriptSizePerBlock(int(c))],
@@ -650,7 +679,7 @@ pub(super) fn compare<F>(
         if (param.served)(&full) != (param.served)(&stated) {
             continue;
         }
-        let ledger = canon(key, value).unwrap_or_else(|e| panic!("{e}"));
+        let ledger = (param.ledger)(canon(key, value).unwrap_or_else(|e| panic!("{e}")));
         let difference = first_difference(key, &ledger, &(param.served)(served));
         tally.add(difference.is_none(), || {
             describe(key, difference.unwrap_or_default())
@@ -683,6 +712,46 @@ mod tests {
                 ((Version::V1alpha, false), 23),
                 ((Version::V1alpha, true), 31),
             ]
+        );
+    }
+
+    /// The disagreeing parameter keys of a run whose ledger leverage is
+    /// `ledger` and whose served leverage is `served`.
+    fn leverage_disagreements(ledger: serde_json::Value, served: (i32, u32)) -> Vec<String> {
+        let mut map = serde_json::Map::new();
+        map.insert("maxPledgeLeverage".into(), ledger);
+        let served = u5c::PParams {
+            max_pledge_leverage: Some(u5c::RationalNumber {
+                numerator: served.0,
+                denominator: served.1,
+            }),
+            ..Default::default()
+        };
+        let mut tally = Tally::default();
+        compare(&PParams(map), &served, Version::V1, &mut tally, |key, _| {
+            key.to_string()
+        });
+        tally.disagree
+    }
+
+    #[test]
+    fn a_leverage_the_field_holds_disagrees_with_another_served_value() {
+        let small = leverage_disagreements(serde_json::json!(20), (19, 1));
+        let below_widest = leverage_disagreements(serde_json::json!(i32::MAX - 1), (i32::MAX, 1));
+        assert_eq!(small, ["maxPledgeLeverage"]);
+        assert_eq!(below_widest, ["maxPledgeLeverage"]);
+    }
+
+    #[test]
+    fn a_leverage_past_the_widest_numerator_agrees_with_the_widest_numerator_over_one() {
+        let past = serde_json::json!(u64::MAX);
+        assert_eq!(
+            leverage_disagreements(past.clone(), (i32::MAX, 1)),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            leverage_disagreements(past, (i32::MAX - 1, 1)),
+            ["maxPledgeLeverage"]
         );
     }
 
