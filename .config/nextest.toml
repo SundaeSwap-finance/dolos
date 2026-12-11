@@ -41,6 +41,7 @@ filter = '''
       | test(=serve::grpc::v1::ledger_oracle_tests::a_reference_script_on_a_sub_transaction_output_is_served)
       | test(=serve::grpc::v1::ledger_oracle_tests::a_seed_output_compared_as_bytes_names_the_first_differing_byte)
       | test(=serve::grpc::v1::ledger_oracle_tests::a_seeded_reward_changed_by_one_prints_accounts_disagree)
+      | test(=serve::grpc::v1::ledger_oracle_tests::a_sub_transaction_is_served_the_datums_its_top_level_transaction_witnesses)
       | test(=serve::grpc::v1::ledger_oracle_tests::a_tx_received_in_one_group_is_absent_from_the_next)
       | test(=serve::grpc::v1::ledger_oracle_tests::a_witnessed_datum_changed_in_its_last_byte_prints_datum_differ)
       | test(=serve::grpc::v1::ledger_oracle_tests::an_accepted_tx_left_out_of_its_block_is_not_found_by_read_tx)

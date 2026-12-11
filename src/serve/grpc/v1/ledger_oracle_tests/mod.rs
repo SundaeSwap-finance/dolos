@@ -1235,12 +1235,38 @@ fn named_txs(tx: MultiEraTx<'_>) -> Vec<(TxName, MultiEraTx<'_>)> {
     named
 }
 
-/// The witness datums of a transaction and of each of its sub transactions, by
-/// hash.
+/// The datums the ledger resolves for a transaction and for each of its sub
+/// transactions, which also resolve their top level transaction's, by hash.
 fn witness_datums(tx: MultiEraTx<'_>) -> BTreeMap<[u8; 32], Vec<DatumBytes>> {
-    let datums = |tx: &MultiEraTx<'_>| tx.plutus_data().iter().map(DatumBytes::of).collect();
+    let datums = |tx: &MultiEraTx<'_>| -> Vec<DatumBytes> {
+        tx.plutus_data().iter().map(DatumBytes::of).collect()
+    };
+    let top = datums(&tx);
     let named = named_txs(tx).into_iter();
-    named.map(|(name, tx)| (name.hash(), datums(&tx))).collect()
+    let resolved = |(name, tx): (TxName, MultiEraTx<'_>)| match name {
+        TxName::Top(hash) => (hash, top.clone()),
+        TxName::Sub(hash) => (hash, [datums(&tx), top.clone()].concat()),
+    };
+    named.map(resolved).collect()
+}
+
+#[test]
+fn a_sub_transaction_is_served_the_datums_its_top_level_transaction_witnesses() {
+    let corpus = load(CorpusKind::Ic);
+    let tx = corpus
+        .kept()
+        .flat_map(KeptRun::records)
+        .filter_map(|r| MultiEraTx::decode_for_era(Era::Dijkstra, &r.tx.0).ok())
+        .find(|tx| !tx.plutus_data().is_empty() && !tx.sub_transactions().is_empty())
+        .expect("a transaction with sub transactions witnesses a datum");
+    let top: Vec<DatumBytes> = tx.plutus_data().iter().map(DatumBytes::of).collect();
+    let top_hash = *tx.hash();
+    let subs: Vec<[u8; 32]> = tx.sub_transactions().iter().map(|s| *s.hash()).collect();
+    let witnessed = witness_datums(tx);
+    assert_eq!(witnessed[&top_hash], top);
+    for sub in subs {
+        assert!(top.iter().all(|d| witnessed[&sub].contains(d)), "{sub:?}");
+    }
 }
 
 /// The bytes of the datum the ledger resolves for a datum hash on an output of
