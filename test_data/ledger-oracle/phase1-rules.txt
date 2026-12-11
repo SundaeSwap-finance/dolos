@@ -60,6 +60,7 @@ refused[DijkstraInvalidMetadata] | leaves InvalidMetadata,SubInvalidMetadata | r
 refused[DijkstraMalformedScript] | leaves MalformedScriptWitnesses,SubMalformedScriptWitnesses,MalformedReferenceScripts,SubMalformedReferenceScripts | reads top.w3,sub.w3,top.w6,sub.w6,top.w7,sub.w7,top.w8,sub.w8
 refused[DijkstraInvalidCertificate("account balance is not zero")] | leaves StakeKeyHasNonZeroAccountBalanceDELEG | reads top.k4,sub.k4
 refused[DijkstraInvalidCertificate("already registered")] | leaves DelegAccountAlreadyRegistered | reads top.k4,sub.k4
+refused[DijkstraInvalidCertificate("BLS key already registered")] | leaves BlsKeyAlreadyRegistered | reads top.k4,sub.k4
 refused[DijkstraInvalidCertificate("BLS proof of possession")] | leaves BlsKeyInvalidProofOfPossession | reads top.k4,sub.k4
 refused[DijkstraInvalidCertificate("committee member has resigned")] | leaves DijkstraCommitteeHasPreviouslyResigned | reads top.k4,sub.k4
 refused[DijkstraInvalidCertificate("committee member is unknown")] | leaves DijkstraCommitteeIsUnknown | reads top.k4,sub.k4
