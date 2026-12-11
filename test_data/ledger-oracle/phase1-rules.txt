@@ -103,6 +103,7 @@ refused[DijkstraInvalidWithdrawal("amount exceeds the original balance")] | leav
 refused[DijkstraInvalidWithdrawal("encoding")] | leaves DecoderErrorDeserialiseFailure,DecoderErrorCustom | reads top.k5,sub.k5
 refused[DijkstraInvalidWithdrawal("legacy Plutus withdrawals must drain the account")] | leaves WithdrawalAmountsInexactInLegacyMode | reads top.k5,sub.k5
 refused[DijkstraInvalidWithdrawal("unregistered account")] | leaves WithdrawalAccountsMissing,SubWithdrawalAccountsMissing | reads top.k5,sub.k5
+refused[DijkstraMalformed("BLS key")] | leaves DecoderErrorDeserialiseFailure | reads top.k4,sub.k4
 refused[DijkstraMalformed("bootstrap witness")] | leaves DecoderErrorDeserialiseFailure,DecoderErrorCustom | reads top.w2,sub.w2
 refused[DijkstraMalformed("duplicate bootstrap witnesses")] | leaves DecoderErrorDeserialiseFailure,DecoderErrorCustom | reads top.w2,sub.w2
 refused[DijkstraMalformed("duplicate datums")] | leaves DecoderErrorDeserialiseFailure,DecoderErrorCustom | reads top.w4,sub.w4
