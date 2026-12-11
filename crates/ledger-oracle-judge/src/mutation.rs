@@ -154,13 +154,14 @@ impl MutationTally {
 
     /// Adds to `out` the failing verdicts of `corpus`, every mutant judged
     /// together, that are on a record no run in `held` judged or on the
-    /// selection, save the as-output judge's selection verdict, which compares
-    /// only inputs another record of a run made and so judges nothing when each
-    /// mutant runs alone.
+    /// selection, save the selection verdicts of the as-output judge, which
+    /// compares only inputs another record of a run made, and of the datum
+    /// judge, which compares only accepted outputs with a datum hash, as no
+    /// mutant sample need hold either.
     pub fn select(corpus: Tally, held: &BTreeSet<RecordId>, out: &mut Tally) {
         let on_no_mutant = |v: &Verdict| match v.subject {
             Subject::Record(id) => !held.contains(&id),
-            Subject::Selection => v.judge != Judge::AsOutput,
+            Subject::Selection => !matches!(v.judge, Judge::AsOutput | Judge::Datum),
         };
         for verdict in corpus.failing.into_iter().filter(on_no_mutant) {
             out.add(verdict);
@@ -219,6 +220,7 @@ mod tests {
     const MIN_FEE: EntryPoint = EntryPoint::Instrument(Instrument::MinFee);
     const READ_ACCOUNTS: EntryPoint = EntryPoint::Instrument(Instrument::ReadAccounts);
     const FETCH_BLOCK: EntryPoint = EntryPoint::Route(Route::FetchBlock, Version::V1);
+    const READ_UTXOS: EntryPoint = EntryPoint::Route(Route::ReadUtxos, Version::V1);
 
     fn id(n: u32) -> RecordId {
         RecordId {
@@ -414,6 +416,16 @@ mod tests {
     fn the_corpus_adds_no_as_output_selection_failure() {
         let mut corpus = agreeing();
         let unjudged = Verdict::selection_fails(Judge::AsOutput, FETCH_BLOCK, "judged=0");
+        corpus.add(unjudged);
+        let mut out = Tally::default();
+        MutationTally::select(corpus, &BTreeSet::new(), &mut out);
+        assert!(out.failing.is_empty(), "{out}");
+    }
+
+    #[test]
+    fn the_corpus_adds_no_datum_selection_failure() {
+        let mut corpus = agreeing();
+        let unjudged = Verdict::selection_fails(Judge::Datum, READ_UTXOS, "judged=0");
         corpus.add(unjudged);
         let mut out = Tally::default();
         MutationTally::select(corpus, &BTreeSet::new(), &mut out);
