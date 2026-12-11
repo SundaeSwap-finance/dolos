@@ -13,7 +13,7 @@ import Cardano.Ledger.BaseTypes (Globals (..), pvMajor)
 import Cardano.Ledger.Dijkstra.Core
 import Cardano.Ledger.Keys (KeyHash, KeyRole (Witness))
 import Cardano.Ledger.Shelley.API.Mempool (ApplyTx (mkStAnnTx))
-import Cardano.Ledger.Shelley.LedgerState (lsUTxOStateL)
+import Cardano.Ledger.Shelley.LedgerState (lsUTxOStateL, lswlLedgerStateL)
 import Cardano.Ledger.Shelley.Rules (LedgerEnv (..))
 import Cardano.Ledger.State (UTxO (..), utxoL)
 import Cardano.Ledger.TxIn (TxIn)
@@ -81,7 +81,7 @@ capturingKeys = modifyImpInit $ \i -> i {impInitEnv = impInitEnv i & iteFixupL %
       liftIO (writeIORef capturedKeys keys)
       pure tx
 
--- | Writes the record of one LEDGER rule run and, when the ledger accepted it, its mutants.
+-- | Writes the record of one LEDGER rule run under a protocol version the era holds and, when the ledger accepted it, its mutants.
 recordTo ::
   Maybe Mutants ->
   FilePath ->
@@ -89,11 +89,13 @@ recordTo ::
   TRC (EraRule "LEDGER" E) ->
   Either (NE.NonEmpty (PredicateFailure (EraRule "LEDGER" E))) (State (EraRule "LEDGER" E), [Event (EraRule "LEDGER" E)]) ->
   ImpM t ()
-recordTo mutants out g trc res = do
-  parent <- dumpRecord out g trc res
-  case (mutants, parent) of
-    (Just m, Just (n, bytes)) -> liftIO (writeMutants m out g trc (fmap fst res) n bytes)
-    _ -> pure ()
+recordTo mutants out g trc@(TRC (env, _, _)) res
+  | pvMajor (ledgerPp env ^. ppProtocolVersionL) > eraProtVerHigh @E = pure ()
+  | otherwise = do
+      parent <- dumpRecord out g trc res
+      case (mutants, parent) of
+        (Just m, Just (n, bytes)) -> liftIO (writeMutants m out g trc (fmap fst res) n bytes)
+        _ -> pure ()
 
 -- | Appends one mutant per operator with a site to the writer's mutant file, and each mutant that cannot be built to its skip file.
 writeMutants ::
@@ -115,7 +117,7 @@ writeMutants m out g (TRC (env, st, stAnn)) parentRes n bytes = do
         _ -> error "accepted bytes that are not one CBOR term"
       parent = mutantsCorpus m <> "#" <> show n
       skip op why = BL8.appendFile (out <> ".skipped") (BL8.pack (intercalate "\t" [op, parent, why]) <> "\n")
-      narrowed t = st & lsUTxOStateL . utxoL %~ \(UTxO u) -> UTxO (Map.restrictKeys u (named t))
+      narrowed t = st & lswlLedgerStateL . lsUTxOStateL . utxoL %~ \(UTxO u) -> UTxO (Map.restrictKeys u (named t))
   forM_ (zip [0 ..] operators) $ \(ix, op) -> case opSites op (fromIntegral slot) term of
     [] -> pure ()
     sites -> do
@@ -128,7 +130,7 @@ writeMutants m out g (TRC (env, st, stAnn)) parentRes n bytes = do
           let (trcM, resM) = case decodeTx (pvMajor (pp ^. ppProtocolVersionL)) mutated of
                 Right txM ->
                   let stM = narrowed txM
-                      annotated = mkStAnnTx (epochInfo g) (systemStart g) pp (stM ^. lsUTxOStateL . utxoL) mempty txM
+                      annotated = mkStAnnTx (epochInfo g) (systemStart g) pp (stM ^. lswlLedgerStateL . lsUTxOStateL . utxoL) mempty txM
                       trcA = TRC (env, stM, annotated)
                    in (trcA, runReader (applySTS @(EraRule "LEDGER" E) trcA) g)
                 Left _ -> (TRC (env, narrowed tx, stAnn), parentRes)

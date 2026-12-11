@@ -328,7 +328,7 @@ mod tests {
             .filter(|w| w[1].pre == Pre::FollowsPrev && w[1].pparams != w[0].pparams)
             .map(|w| w[1].n)
             .collect();
-        assert_eq!((fresh, &repriced[..]), (724, &[374][..]));
+        assert_eq!((fresh, &repriced[..]), (723, &[374][..]));
         assert_eq!(split(records).len(), fresh + repriced.len());
     }
 
@@ -338,7 +338,7 @@ mod tests {
         let total = records.len();
         let runs = split(records);
         let held: usize = runs.iter().map(|r| r.records().len()).sum();
-        assert_eq!((held, total), (9853, 9853));
+        assert_eq!((held, total), (10487, 10487));
     }
 
     #[test]

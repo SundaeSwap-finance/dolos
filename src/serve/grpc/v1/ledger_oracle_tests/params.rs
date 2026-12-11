@@ -460,7 +460,7 @@ static PARAMS: [Param; 54] = params! {
             |c| vec![P::RefInputsCostPerDatumByte(int(c))],
             |p| big(&p.ref_inputs_cost_per_datum_byte),
         ),
-        "refInputsCostPerMultiAssetPolicy" => (
+        "refInputsCostPerMultiAssetByte" => (
             |c| vec![P::RefInputsCostPerMultiAssetPolicy(int(c))],
             |p| big(&p.ref_inputs_cost_per_multi_asset_policy),
         ),

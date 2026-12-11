@@ -9,7 +9,7 @@
 {-# LANGUAGE TypeApplications #-}
 
 -- | One JSON line per LEDGER rule run, written from the Imp post submit hook.
-module Dump (E, Line (..), counter, decodeTx, dumpRecord, editedBytes, evalJson, failurePath, hex, recordLine) where
+module Dump (E, Line (..), counter, decodeTx, dumpRecord, editedBytes, evalJson, failurePath, hex, mempoolTx, recordLine) where
 
 import Cardano.Ledger.Alonzo.PParams (ppCostModelsL, ppMaxTxExUnitsL)
 import Cardano.Ledger.Alonzo.Plutus.Context (EraPlutusContext (..), LedgerLevelTxInfo (..), LedgerTxInfo (..), toScriptHashByPurpose)
@@ -25,13 +25,14 @@ import Cardano.Ledger.Coin (Coin (..))
 import Cardano.Ledger.Core
 import Cardano.Ledger.Dijkstra (DijkstraEra)
 import Cardano.Ledger.Dijkstra.Tx (DijkstraStAnnTx (..))
+import Cardano.Ledger.MempoolTx.Internal (MempoolTx (UnsafeMkMempoolTx), unwrapMempoolTx)
 import Cardano.Ledger.Plutus.CostModels (costModelsValid)
 import Cardano.Ledger.Plutus.Evaluate (PlutusWithContext (..), evaluatePlutusWithContext)
 import Cardano.Ledger.Plutus.ExUnits (ExUnits (..))
 import Cardano.Ledger.Plutus.Language (LegacyPlutusArgs (..), PlutusArgs (..), PlutusLanguage (..), PlutusScriptContext, SLanguage (..))
 import Cardano.Ledger.Plutus.TxInfo (exBudgetToExUnits)
 import Cardano.Ledger.Conway.Governance (GovRelation (..), PRoot (..), cgsCommitteeL, cgsConstitutionL, cgsProposalsL, pRootsL)
-import Cardano.Ledger.Shelley.LedgerState (lsCertStateL, lsUTxOStateL, utxosGovStateL)
+import Cardano.Ledger.Shelley.LedgerState (lsCertStateL, lsUTxOStateL, lswlLedgerStateL, utxosGovStateL)
 import Cardano.Ledger.Shelley.Rules (LedgerEnv (..))
 import qualified Data.Aeson.KeyMap as KM
 import Cardano.Ledger.State (ChainAccountState (..), EraUTxO (..), ScriptsProvided (..), UTxO (..), accountsL, certDStateL, getMinFeeTxUtxo, utxoL)
@@ -124,9 +125,13 @@ pairs (UTxO m) =
   | (i, o) <- Map.toList m
   ]
 
--- | The transaction the node's decoder reads from the bytes at a protocol version.
+-- | The transaction the node's submission decoder reads from the bytes at a protocol version.
 decodeTx :: Version -> BS8.ByteString -> Either DecoderError (Tx TopTx E)
-decodeTx v b = decodeFullAnnotator v "Tx" decCBOR (BL8.fromStrict b)
+decodeTx v b = unwrapMempoolTx <$> decodeFullAnnotator v "MempoolTx" decCBOR (BL8.fromStrict b)
+
+-- | A transaction the ledger ran, as the mempool receives it.
+mempoolTx :: Tx TopTx E -> MempoolTx E
+mempoolTx = UnsafeMkMempoolTx
 
 -- | The inputs the first UTxO holds and the second does not.
 consumed :: UTxO E -> UTxO E -> [String]
@@ -246,12 +251,13 @@ dumpRecord out g trc res = liftIO $ do
 recordLine :: Int -> Maybe Continuity -> Maybe BS8.ByteString -> Globals -> TRC (EraRule "LEDGER" E) -> Result -> Line
 recordLine n prev edited g (TRC (env, st, stAnn)) res =
   let tx = stAnn ^. txStAnnTxG
-      pre = st ^. lsUTxOStateL . utxoL
+      pre = st ^. lswlLedgerStateL . lsUTxOStateL . utxoL
       epoch = ledgerEpochNo env
       valid = tx ^. isPhase2ValidTxL == Phase2Valid
-      bytes = fromMaybe (serialize' (eraProtVerHigh @E) tx) edited
+      bytes = fromMaybe (serialize' (eraProtVerHigh @E) (mempoolTx tx)) edited
       -- Each account without the deprecated "reward" key, which repeats "balance".
-      accountsJson s = case A.toJSON (s ^. lsCertStateL . certDStateL . accountsL) of
+      accountsJson :: State (EraRule "LEDGER" E) -> A.Value
+      accountsJson s = case A.toJSON (s ^. lswlLedgerStateL . lsCertStateL . certDStateL . accountsL) of
         A.Object o -> A.Object (fmap withoutReward o)
         other -> other
       withoutReward (A.Object a) = A.Object (KM.delete "reward" a)
@@ -264,7 +270,7 @@ recordLine n prev edited g (TRC (env, st, stAnn)) res =
         (Left e, _) -> (refused (show e) [failurePath (show e)], Nothing)
         (Right _, Left fs) -> (refused (show (NE.toList fs)) (map (failurePath . show) (NE.toList fs)), Nothing)
         (Right _, Right st') ->
-          let p = st' ^. lsUTxOStateL . utxoL
+          let p = st' ^. lswlLedgerStateL . lsUTxOStateL . utxoL
            in ( A.object
                   [ "accepted"
                       A..= A.object
@@ -310,12 +316,14 @@ recordLine n prev edited g (TRC (env, st, stAnn)) res =
         , lineRule = maybe (Right 0) (uncurry (ruleAgrees (ledgerPp env) stAnn)) reports
         }
   where
-    continuity s = (s ^. lsUTxOStateL . utxoL, certsJson s, govJson s)
-    certsJson s = case A.toJSON (s ^. lsCertStateL) of
+    continuity s = (s ^. lswlLedgerStateL . lsUTxOStateL . utxoL, certsJson s, govJson s)
+    certsJson :: State (EraRule "LEDGER" E) -> A.Value
+    certsJson s = case A.toJSON (s ^. lswlLedgerStateL . lsCertStateL) of
       A.Object o -> A.Object (KM.delete "dstate" o)
       other -> other
+    govJson :: State (EraRule "LEDGER" E) -> A.Value
     govJson s =
-      let gov = s ^. lsUTxOStateL . utxosGovStateL
+      let gov = s ^. lswlLedgerStateL . lsUTxOStateL . utxosGovStateL
           GovRelation {grPParamUpdate, grHardFork, grCommittee, grConstitution} = gov ^. cgsProposalsL . pRootsL
        in A.object
             [ "proposals" A..= (gov ^. cgsProposalsL)

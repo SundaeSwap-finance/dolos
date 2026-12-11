@@ -165,7 +165,6 @@ ledger_leaves! {
     StakeKeyHasNonZeroAccountBalanceDELEG: CertificateAndGovernance, Undecided;
     DelegateeDRepNotRegisteredDELEG: CertificateAndGovernance, Undecided;
     DelegateeStakePoolNotRegisteredDELEG: CertificateAndGovernance, Undecided;
-    StakePoolCostTooLowPOOL: CertificateAndGovernance, Undecided;
     StakePoolNotRegisteredOnKeyPOOL: CertificateAndGovernance, Undecided;
     StakePoolRetirementWrongEpochPOOL: CertificateAndGovernance, Undecided;
     PoolMedataHashTooBig: CertificateAndGovernance, Undecided;
@@ -176,6 +175,7 @@ ledger_leaves! {
     DijkstraCommitteeIsUnknown: CertificateAndGovernance, Undecided;
     DijkstraCommitteeHasPreviouslyResigned: CertificateAndGovernance, Undecided;
     BlsKeyInvalidProofOfPossession: CertificateAndGovernance, Undecided;
+    BlsKeyAlreadyRegistered: CertificateAndGovernance, Undecided;
     VRFKeyHashAlreadyRegistered: CertificateAndGovernance, Undecided;
     DijkstraTreasuryValueMismatch: CertificateAndGovernance, Undecided;
     SubTreasuryValueMismatch: CertificateAndGovernance, Undecided;

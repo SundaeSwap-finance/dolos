@@ -644,7 +644,7 @@ currentValues pp =
     & ppuPerasTargetCommitteeSizeL .~ SJust (pp ^. ppPerasTargetCommitteeSizeL)
     & ppuPerasBootstrapRoundL .~ SJust (pp ^. ppPerasBootstrapRoundL)
     & ppuPerasQuorumThresholdSafetyMarginL .~ SJust (pp ^. ppPerasQuorumThresholdSafetyMarginL)
-    & ppuRefInputsCostPerMultiAssetPolicyL .~ SJust (pp ^. ppRefInputsCostPerMultiAssetPolicyL)
+    & ppuRefInputsCostPerMultiAssetByteL .~ SJust (pp ^. ppRefInputsCostPerMultiAssetByteL)
     & ppuRefInputsCostPerDatumByteL .~ SJust (pp ^. ppRefInputsCostPerDatumByteL)
 
 -- | An integer term squared the given number of times.

@@ -43,7 +43,6 @@ import qualified Test.Cardano.Ledger.Alonzo.Imp.UtxowSpec as AlonzoUTXOW
 import qualified Test.Cardano.Ledger.Babbage.Imp.UtxoSpec as BabbageUTXO
 import qualified Test.Cardano.Ledger.Babbage.Imp.UtxosSpec as BabbageUTXOS
 import qualified Test.Cardano.Ledger.Babbage.Imp.UtxowSpec as BabbageUTXOW
-import qualified Test.Cardano.Ledger.Conway.Imp.BbodySpec as ConwayBBODY
 import qualified Test.Cardano.Ledger.Conway.Imp.CertsSpec as ConwayCERTS
 import qualified Test.Cardano.Ledger.Conway.Imp.DelegSpec as ConwayDELEG
 import qualified Test.Cardano.Ledger.Conway.Imp.EnactSpec as ConwayENACT
@@ -52,6 +51,7 @@ import qualified Test.Cardano.Ledger.Conway.Imp.GovCertSpec as ConwayGOVCERT
 import qualified Test.Cardano.Ledger.Conway.Imp.GovSpec as ConwayGOV
 import qualified Test.Cardano.Ledger.Conway.Imp.HardForkSpec as ConwayHARDFORK
 import qualified Test.Cardano.Ledger.Conway.Imp.LedgerSpec as ConwayLEDGER
+import qualified Test.Cardano.Ledger.Conway.Imp.LedgersSpec as ConwayLEDGERS
 import qualified Test.Cardano.Ledger.Conway.Imp.MempoolSpec as ConwayMEMPOOL
 import qualified Test.Cardano.Ledger.Conway.Imp.RatifySpec as ConwayRATIFY
 import qualified Test.Cardano.Ledger.Conway.Imp.SnapSpec as ConwaySNAP
@@ -194,7 +194,7 @@ corpus writes =
           BabbageUTXO.spec
           BabbageUTXOW.spec
           BabbageUTXOS.spec
-          ConwayBBODY.spec
+          ConwayLEDGERS.spec
           ConwayCERTS.spec
           ConwayDELEG.spec
           ConwayENACT.spec

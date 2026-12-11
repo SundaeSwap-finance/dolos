@@ -7,6 +7,11 @@ M=$1
 STORE=$2
 WORK=$3
 IMAGE=${IMAGE:-$(sh "$(dirname "$0")/../image.sh")}
+INPLACE=$STORE/cardano-ledger/dist-newstyle/packagedb/ghc-9.6.7
+# Prints the id of the in place testlib of the ledger package $1 in the store.
+testlib() {
+  basename "$(ls "$INPLACE/$1"-[0-9]*-inplace-testlib.conf)" .conf
+}
 mkdir -p "$WORK/bin" "$WORK/obj" "$WORK/out"
 cp "$(dirname "$0")"/*.hs "$WORK/"
 docker run --rm -v "$STORE":/work:ro -v "$WORK":/probe -w /probe "$IMAGE" \
@@ -17,17 +22,17 @@ docker run --rm -v "$STORE":/work:ro -v "$WORK":/probe -w /probe "$IMAGE" \
     -package cardano-strict-containers -package cardano-data -package cardano-slotting \
     -package cardano-ledger-core -package cardano-ledger-shelley -package cardano-ledger-mary \
     -package cardano-ledger-dijkstra -package cardano-ledger-conway -package cardano-ledger-binary \
-    -package-id cardano-ledger-core-1.23.0.0-inplace-testlib \
+    -package-id "$(testlib cardano-ledger-core)" \
     -package small-steps -package transformers -package bytestring -package base16-bytestring \
     -package hspec -package ImpSpec -package aeson -package cardano-ledger-alonzo \
     -package plutus-ledger-api -package plutus-core -package serialise -package mtl -package text \
     -package cardano-ledger-byron -package cardano-crypto-wrapper -package cardano-crypto-class \
     -package primitive -package cborg -package time -package microlens-mtl \
-    -package-id cardano-ledger-dijkstra-0.5.0.0-inplace-testlib \
-    -package-id cardano-ledger-shelley-1.21.0.0-inplace-testlib \
-    -package-id cardano-ledger-conway-1.25.0.0-inplace-testlib \
-    -package-id cardano-ledger-alonzo-1.18.0.0-inplace-testlib \
-    -package-id cardano-ledger-babbage-1.15.0.1-inplace-testlib \
-    -package-id cardano-ledger-mary-1.12.0.0-inplace-testlib \
-    -package-id cardano-ledger-allegra-1.10.2.1-inplace-testlib \
+    -package-id "$(testlib cardano-ledger-dijkstra)" \
+    -package-id "$(testlib cardano-ledger-shelley)" \
+    -package-id "$(testlib cardano-ledger-conway)" \
+    -package-id "$(testlib cardano-ledger-alonzo)" \
+    -package-id "$(testlib cardano-ledger-babbage)" \
+    -package-id "$(testlib cardano-ledger-mary)" \
+    -package-id "$(testlib cardano-ledger-allegra)" \
     -outputdir "/probe/obj/$M" -o "/probe/bin/$M" "$M.hs"

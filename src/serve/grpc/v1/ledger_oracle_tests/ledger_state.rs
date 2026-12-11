@@ -1,7 +1,7 @@
 //! Writes the pools, DReps, committee and proposals the ledger ran a record
 //! from into Dolos state.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use dolos_cardano::{
     model::{
@@ -21,6 +21,7 @@ use ledger_oracle_judge::{
         Fraction, Gov, GovAction, Hex, NotHeld, Proposal, ProposalProcedure, RewardAccount,
     },
 };
+use pallas::crypto::hash::Hasher;
 use pallas::ledger::{
     addresses::Network,
     primitives::{
@@ -99,8 +100,8 @@ fn pool_params(pool: &state::StakePool, network: Network) -> PoolParams {
         relays: vec![],
         pool_metadata: None,
         bls_key: pool.sps_bls_key.as_ref().map(|k| BlsKey {
-            bls_pubkey: k.bks_key.bls_pub_key.0.clone().into(),
-            bls_possession_proof: k.bks_key.bls_possession_proof.0.clone().into(),
+            bls_pubkey: k.bks_key.0.clone().into(),
+            bls_possession_proof: Vec::new().into(),
         }),
     }
 }
@@ -478,8 +479,8 @@ fn ledger_pool(
     } = ledger_params(&pool.operator, live)?;
     Ok(state::StakePool {
         sps_account_id: account_address.credential,
-        sps_bls_key: bls_key.map(|bks_key| state::BlsKey {
-            bks_key,
+        sps_bls_key: bls_key.map(|key| state::BlsKey {
+            bks_key: key.bls_pub_key,
             bks_registered_in: NotHeld,
         }),
         sps_cost: cost,
@@ -522,6 +523,7 @@ pub(super) fn read_all<T: Entity + FixedNamespace>(domain: &DomainAdapter) -> Ve
 fn pools(domain: &DomainAdapter, unheld: &mut Vec<Unrepresentable>) -> state::Pools<NotHeld> {
     let mut delegators = delegators(domain);
     let mut held = state::Pools {
+        bls_key_hashes: BTreeSet::new(),
         future_stake_pool_params: BTreeMap::new(),
         retiring: BTreeMap::new(),
         stake_pools: BTreeMap::new(),
@@ -541,6 +543,13 @@ fn pools(domain: &DomainAdapter, unheld: &mut Vec<Unrepresentable>) -> state::Po
             })
         };
         let delegated = delegators.remove(&id.0).unwrap_or_default();
+        let futures = pool.snapshot.next().map(|future| &future.params);
+        for params in std::iter::once(&live.params).chain(futures) {
+            if let Some(key) = &params.bls_key {
+                held.bls_key_hashes
+                    .insert(Hex(*Hasher::<256>::hash(&key.bls_pubkey)));
+            }
+        }
         match ledger_pool(&pool, &live.params, delegated) {
             Ok(registered) => {
                 *held.vrf_key_hashes.entry(registered.sps_vrf).or_default() += 1;

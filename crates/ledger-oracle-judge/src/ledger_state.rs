@@ -98,6 +98,11 @@ const VRF_KEY_HASHES: Table<1> = Table {
     fields: ["count"],
 };
 
+const BLS_KEY_HASHES: Table<0> = Table {
+    name: "bls_key_hashes",
+    fields: [],
+};
+
 const DREPS: Table<3> = Table {
     name: "dreps",
     fields: ["anchor", "deposit", "expiry"],
@@ -144,7 +149,7 @@ const PROPOSALS: Table<9> = Table {
 };
 
 /// The fields of each table the judge compares, by table.
-const TABLES: [(&str, &[&str]); 11] = [
+const TABLES: [(&str, &[&str]); 12] = [
     (STAKE_POOLS.name, &STAKE_POOLS.fields),
     (
         FUTURE_STAKE_POOL_PARAMS.name,
@@ -152,6 +157,7 @@ const TABLES: [(&str, &[&str]); 11] = [
     ),
     (RETIRING.name, &RETIRING.fields),
     (VRF_KEY_HASHES.name, &VRF_KEY_HASHES.fields),
+    (BLS_KEY_HASHES.name, &BLS_KEY_HASHES.fields),
     (DREPS.name, &DREPS.fields),
     (COMMITTEE_CREDS.name, &COMMITTEE_CREDS.fields),
     (DORMANT_EPOCHS.name, &DORMANT_EPOCHS.fields),
@@ -207,6 +213,7 @@ struct Tables {
     future_stake_pool_params: Rows<10>,
     retiring: Rows<1>,
     vrf_key_hashes: Rows<1>,
+    bls_key_hashes: Rows<0>,
     dreps: Rows<3>,
     committee_creds: Rows<1>,
     dormant_epochs: Rows<1>,
@@ -265,7 +272,7 @@ fn stake_pool<E>(pool: &StakePool<E>) -> [String; 11] {
         |BlsKey {
              bks_key,
              bks_registered_in: _,
-         }| bls(bks_key),
+         }| hex::encode(&bks_key.0),
     );
     let delegators = sps_delegators.iter().map(|c| Credential::from(*c));
     [
@@ -410,6 +417,7 @@ fn certs_tables<E>(
     Rows<10>,
     Rows<1>,
     Rows<1>,
+    Rows<0>,
     Rows<3>,
     Rows<1>,
     Rows<1>,
@@ -417,6 +425,7 @@ fn certs_tables<E>(
     let Certs {
         pstate:
             Pools {
+                bls_key_hashes,
                 future_stake_pool_params,
                 retiring,
                 stake_pools,
@@ -440,6 +449,7 @@ fn certs_tables<E>(
     let vrf = vrf_key_hashes
         .iter()
         .map(|(vrf, n)| (vrf.to_string(), [show(n)]));
+    let bls = bls_key_hashes.iter().map(|bls| (bls.to_string(), []));
     let dreps = dreps.iter().map(|(c, d)| (c.to_string(), drep(d)));
     let creds = cs_committee_creds
         .iter()
@@ -449,6 +459,7 @@ fn certs_tables<E>(
         future.collect(),
         retiring.collect(),
         vrf.collect(),
+        bls.collect(),
         dreps.collect(),
         creds.collect(),
         single(Some([show(num_dormant_epochs)])),
@@ -469,6 +480,7 @@ impl Tables {
             future_stake_pool_params,
             retiring,
             vrf_key_hashes,
+            bls_key_hashes,
             dreps,
             committee_creds,
             dormant_epochs,
@@ -483,6 +495,7 @@ impl Tables {
             future_stake_pool_params,
             retiring,
             vrf_key_hashes,
+            bls_key_hashes,
             dreps,
             committee_creds,
             dormant_epochs,
@@ -636,6 +649,7 @@ pub fn compare(
         future_stake_pool_params,
         retiring,
         vrf_key_hashes,
+        bls_key_hashes,
         dreps,
         committee_creds,
         dormant_epochs,
@@ -654,6 +668,7 @@ pub fn compare(
     );
     checks.table(id, &RETIRING, retiring, dolos.retiring);
     checks.table(id, &VRF_KEY_HASHES, vrf_key_hashes, dolos.vrf_key_hashes);
+    checks.table(id, &BLS_KEY_HASHES, bls_key_hashes, dolos.bls_key_hashes);
     checks.table(id, &DREPS, dreps, dolos.dreps);
     checks.table(id, &COMMITTEE_CREDS, committee_creds, dolos.committee_creds);
     checks.table(id, &DORMANT_EPOCHS, dormant_epochs, dolos.dormant_epochs);
@@ -732,7 +747,7 @@ mod tests {
         StakePool {
             sps_account_id: CredentialObject::KeyHash(hash(3)),
             sps_bls_key: Some(BlsKey {
-                bks_key: bls_pair(),
+                bks_key: bls_pair().bls_pub_key,
                 bks_registered_in: registered_in,
             }),
             sps_cost: 340,
@@ -773,6 +788,7 @@ mod tests {
         };
         Certs {
             pstate: Pools {
+                bls_key_hashes: BTreeSet::from([hash(15)]),
                 future_stake_pool_params: BTreeMap::from([(hash(9), future)]),
                 retiring: BTreeMap::from([(hash(9), 30)]),
                 stake_pools: BTreeMap::from([(hash(9), pool(registered_in))]),
@@ -902,7 +918,7 @@ mod tests {
     fn an_agreeing_state_compares_every_held_field_and_disagrees_nowhere() {
         let checks = judged(&agreeing());
         assert_eq!(findings(&checks), Vec::<String>::new());
-        assert_eq!(checks.tally.compared, 12);
+        assert_eq!(checks.tally.compared, 13);
         assert_eq!(checks.compared, every_leaf().into_iter().collect());
         assert_eq!(
             checks.deep_line(),
@@ -931,6 +947,20 @@ mod tests {
             findings(&checks),
             vec![format!(
                 "ic#7 table=stake_pools key={key} deposit: ledger=500 dolos=0"
+            )]
+        );
+    }
+
+    #[test]
+    fn a_bls_key_hash_dolos_does_not_hold_is_ledger_only() {
+        let mut dolos = agreeing();
+        dolos.certs.pstate.bls_key_hashes.clear();
+        let checks = judged(&dolos);
+        assert_eq!(
+            findings(&checks),
+            vec![format!(
+                "ic#7 table=bls_key_hashes key={} ledger_only",
+                hash::<32>(15)
             )]
         );
     }
@@ -1032,7 +1062,7 @@ mod tests {
         merged.merge(judged(&dolos));
         assert!(merged.deep_line().contains(" uncompared=proposals.anchor,"));
         merged.merge(judged(&agreeing()));
-        assert_eq!(merged.tally.compared, 24);
+        assert_eq!(merged.tally.compared, 26);
         assert_eq!(merged.tally.disagree.len(), 1);
         assert!(merged
             .deep_line()

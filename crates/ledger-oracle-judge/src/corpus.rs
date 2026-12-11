@@ -15,16 +15,16 @@ use crate::{
 };
 
 /// The sha256 of the decompressed Imp spec corpus.
-pub const IC_SHA256: &str = "ab78464cdff45e6b63c45756aec73c18761c6fed5a06f72beb0820519192b248";
+pub const IC_SHA256: &str = "d2bdb0679d161d74918677cd2ca3d53c5e3e125bfa92ef2feef08cfc9317a394";
 
 /// The sha256 of the decompressed supplement corpus.
-pub const SUPP_SHA256: &str = "292226548386c42ccc397db8c0dbae78fcd4e85b34a6d89d45d99ca6f9b18cfe";
+pub const SUPP_SHA256: &str = "a8136f38703b4f49df05f3c6bde3c80cd3d0dbb056cc73d5eafeab0ff9d0565b";
 
 /// The sha256 of the decompressed phase one corpus.
-pub const P1_SHA256: &str = "5cf1c1e4dd11678aecc16017a71f4652b8d3c7230533259c1af5d943860ed8ba";
+pub const P1_SHA256: &str = "741ed96549c023811d3496f02d48fc21236f490d9b8a05874423f15da63836c4";
 
 /// The sha256 of the decompressed mutant corpus.
-pub const MUT_SHA256: &str = "40183c7eabeaf7413b9d2e803f80a2b233134647ba7aed815517c31abd0cc651";
+pub const MUT_SHA256: &str = "30cc039ce0eb0dbcd30dae52356480a9c1c636962160bf03a8e0f7d2de7566f1";
 
 const IC_GZ: &[u8] = include_bytes!("../../../test_data/ledger-oracle/ic.jsonl.gz");
 const SUPP_GZ: &[u8] = include_bytes!("../../../test_data/ledger-oracle/supp.jsonl.gz");
@@ -300,19 +300,19 @@ mod tests {
     fn committed_corpora_load_into_their_runs() {
         assert_eq!(
             load(CorpusKind::Ic).unwrap().to_string(),
-            "CORPUS ic sha=ab78464cdff45e6b records=9853 runs=892 kept_records=9853"
+            "CORPUS ic sha=d2bdb0679d161d74 records=10487 runs=1197 kept_records=10487"
         );
         assert_eq!(
             load(CorpusKind::Supp).unwrap().to_string(),
-            "CORPUS supp sha=292226548386c42c records=2201 runs=725 kept_records=2201"
+            "CORPUS supp sha=a8136f38703b4f49 records=2201 runs=724 kept_records=2201"
         );
         assert_eq!(
             load(CorpusKind::P1).unwrap().to_string(),
-            "CORPUS p1 sha=5cf1c1e4dd11678a records=65 runs=22 kept_records=65"
+            "CORPUS p1 sha=741ed96549c02381 records=65 runs=22 kept_records=65"
         );
         assert_eq!(
             load(CorpusKind::Mut).unwrap().to_string(),
-            "CORPUS mut sha=40183c7eabeaf741 records=1392 runs=1392 kept_records=1392"
+            "CORPUS mut sha=30cc039ce0eb0dbc records=1393 runs=1393 kept_records=1393"
         );
     }
 
@@ -324,13 +324,13 @@ mod tests {
         let e = verify(CorpusKind::Ic, &bytes, IC_SHA256).unwrap_err();
         assert!(e
             .to_string()
-            .starts_with("CORPUS ic sha mismatch expected=ab78464c"));
+            .starts_with("CORPUS ic sha mismatch expected=d2bdb067"));
     }
 
     #[test]
     fn a_record_without_pparams_fails_the_load() {
         let unchanged = edit_line(3, |_| {});
-        assert_eq!(reload(CorpusKind::Ic, &unchanged).unwrap().len(), 9853);
+        assert_eq!(reload(CorpusKind::Ic, &unchanged).unwrap().len(), 10487);
         let missing = edit_line(3, |v| {
             v.as_object_mut().unwrap().remove("pparams");
         });
@@ -359,8 +359,8 @@ mod tests {
             let built = redeemers.iter().filter(|r| r.args.is_some()).count();
             (redeemers.len(), built)
         };
-        assert_eq!(built(CorpusKind::Ic), (472, 402));
-        assert_eq!(built(CorpusKind::Supp), (664, 656));
+        assert_eq!(built(CorpusKind::Ic), (574, 497));
+        assert_eq!(built(CorpusKind::Supp), (663, 655));
     }
 
     #[test]
@@ -374,7 +374,7 @@ mod tests {
                 .count()
         };
         assert_eq!(undecoded(CorpusKind::Ic), 1);
-        assert_eq!(undecoded(CorpusKind::Supp), 45);
+        assert_eq!(undecoded(CorpusKind::Supp), 48);
     }
 
     #[test]
@@ -395,7 +395,7 @@ mod tests {
             .find_map(|v| v["ex_units"].as_array()?.first().cloned())
             .unwrap();
         let unchanged = edit_line(refused, |_| {});
-        assert_eq!(reload(CorpusKind::Ic, &unchanged).unwrap().len(), 9853);
+        assert_eq!(reload(CorpusKind::Ic, &unchanged).unwrap().len(), 10487);
         let listed = edit_line(refused, |v| {
             v["ex_units"] = serde_json::Value::Array(vec![redeemer.clone()]);
         });
@@ -491,11 +491,11 @@ mod tests {
         let corpus = load(CorpusKind::Ic).unwrap();
         let named = BTreeSet::from([RecordId {
             corpus: CorpusKind::Ic,
-            n: 9853,
+            n: 10487,
         }]);
         assert_eq!(
             corpus.select(&named).unwrap_err().to_string(),
-            "SELECTION ic#9853 is in no kept run"
+            "SELECTION ic#10487 is in no kept run"
         );
     }
 
@@ -550,7 +550,7 @@ mod tests {
     fn cbor_reader_input_totals_equal_an_independent_reader() {
         assert_eq!(
             input_totals(CorpusKind::Ic),
-            [10239, 467, 5162, 473, 475, 16, 474]
+            [10908, 565, 4640, 615, 617, 37, 616]
         );
         assert_eq!(
             input_totals(CorpusKind::Supp),

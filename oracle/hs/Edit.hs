@@ -49,7 +49,7 @@ import Data.List (find, subsequences)
 import qualified Data.Map.Strict as Map
 import qualified Data.OMap.Strict as OMap
 import qualified Data.Set as Set
-import Dump (E, decodeTx, editedBytes)
+import Dump (E, decodeTx, editedBytes, mempoolTx)
 import Lens.Micro ((^.))
 import Lens.Micro.Mtl (use)
 import Test.Cardano.Ledger.Core.KeyPair (KeyPair, mkWitnessesVKey)
@@ -83,7 +83,7 @@ editTx :: Edit -> Tx TopTx E -> ImpTestM E (Tx TopTx E)
 editTx e tx = do
   pp <- getsPParams id
   pairs <- use impKeyPairsG
-  let bytes = either error id (editBytes pp (`Map.lookup` pairs) e tx (termOf tx))
+  let bytes = either error id (editBytes pp (`Map.lookup` pairs) e tx (termOf (mempoolTx tx)))
   case decodeTx (pvMajor (pp ^. ppProtocolVersionL)) bytes of
     Right edited -> pure edited
     Left _ -> do

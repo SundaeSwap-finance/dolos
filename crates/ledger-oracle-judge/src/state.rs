@@ -1,6 +1,9 @@
 //! The pool, vote and governance state the ledger ran a record from.
 
-use std::{collections::BTreeMap, fmt};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fmt,
+};
 
 use serde::{de::Error as _, Deserialize, Deserializer};
 
@@ -104,11 +107,11 @@ pub struct RewardAccount {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NotHeld;
 
-/// A registered pool's BLS key and the epoch it was registered in.
+/// A registered pool's BLS public key and the epoch it was registered in.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct BlsKey<E = u64> {
-    pub bks_key: BlsKeyPair,
+    pub bks_key: Bytes,
     pub bks_registered_in: E,
 }
 
@@ -157,6 +160,7 @@ pub struct PoolParams {
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Pools<E = u64> {
+    pub bls_key_hashes: BTreeSet<Hex<32>>,
     pub future_stake_pool_params: BTreeMap<Hex<28>, PoolParams>,
     pub retiring: BTreeMap<Hex<28>, u64>,
     pub stake_pools: BTreeMap<Hex<28>, StakePool<E>>,
@@ -313,6 +317,7 @@ pub struct Gov<P = Option<Hex<28>>, U = PParams> {
 pub fn empty_certs<E>() -> Certs<E> {
     Certs {
         pstate: Pools {
+            bls_key_hashes: BTreeSet::new(),
             future_stake_pool_params: BTreeMap::new(),
             retiring: BTreeMap::new(),
             stake_pools: BTreeMap::new(),
