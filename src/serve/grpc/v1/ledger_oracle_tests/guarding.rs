@@ -106,7 +106,7 @@ fn mutation(f: &Fixture, change: impl FnOnce(&mut n::MempoolTransaction<'_>)) ->
 }
 #[tokio::test]
 async fn original_guards_reach_admission_evaluation_estimation_rpc() {
-    for n in [900, 1344] {
+    for n in [1615, 2140] {
         let f = fixture(n);
         let want = f.expected.unwrap();
         let (evaluated, estimated) = reports(&f, &f.tx);
@@ -130,7 +130,7 @@ async fn original_guards_reach_admission_evaluation_estimation_rpc() {
 }
 #[tokio::test]
 async fn missing_guard_redeemer_is_not_silent() {
-    let f = fixture(900);
+    let f = fixture(1615);
     let raw = mutation(&f, |tx| tx.transaction_witness_set.redeemer = None);
     let original: n::MempoolTransaction = minicbor::decode(&f.tx).unwrap();
     let changed: n::MempoolTransaction = minicbor::decode(&raw).unwrap();
@@ -152,7 +152,7 @@ async fn missing_guard_redeemer_is_not_silent() {
 }
 #[tokio::test]
 async fn missing_script_is_reported() {
-    let f = fixture(900);
+    let f = fixture(1615);
     let raw = mutation(&f, |tx| tx.transaction_witness_set.plutus_v4_script = None);
     let (evaluated, estimated) = reports(&f, &raw);
     let wire = rpc(&f, &raw).await;
@@ -165,7 +165,7 @@ async fn missing_script_is_reported() {
 }
 #[tokio::test]
 async fn wrong_guard_index_is_reported() {
-    let f = fixture(900);
+    let f = fixture(1615);
     let raw = mutation(&f, |tx| {
         let original = tx.transaction_witness_set.redeemer.as_ref().unwrap();
         let value = original.values().next().unwrap().clone();
@@ -191,7 +191,7 @@ async fn wrong_guard_index_is_reported() {
 }
 #[tokio::test]
 async fn declared_budget_and_estimation_are_distinct() {
-    let f = fixture(900);
+    let f = fixture(1615);
     let raw = mutation(&f, |tx| {
         let mut r = tx
             .transaction_witness_set
@@ -216,7 +216,7 @@ async fn declared_budget_and_estimation_are_distinct() {
 }
 #[tokio::test]
 async fn original_bad_guard_datum_is_rejected() {
-    let f = fixture(1330);
+    let f = fixture(2126);
     let result = f.group.check(&f.tx);
     assert!(
         format!("{result:?}").contains("DijkstraMalformedGuardDatum"),
@@ -229,7 +229,7 @@ async fn original_bad_guard_datum_is_rejected() {
 
 #[tokio::test]
 async fn top_level_guards_without_a_plutus_script_are_admitted() {
-    let f = fixture(863);
+    let f = fixture(1478);
     f.group.check(&f.tx).unwrap();
 }
 
@@ -255,7 +255,7 @@ async fn top_level_guards_under_a_plutus_v3_script_are_refused() {
 async fn reference_input_provides_guard_code() {
     use ledger_oracle_judge::record::{Bytes, UtxoEntry};
     use pallas::codec::utils::CborWrap;
-    let f = fixture(900);
+    let f = fixture(1615);
     let mut tx: n::MempoolTransaction = minicbor::decode(&f.tx).unwrap();
     let script = tx
         .transaction_witness_set
@@ -310,7 +310,7 @@ async fn reference_input_provides_guard_code() {
 }
 #[tokio::test]
 async fn failing_guard_is_reported_by_rpc() {
-    let f = fixture(900);
+    let f = fixture(1615);
     let raw = mutation(&f, |tx| {
         // Known synthetic explicit-error V4 program; no signing or admission
         // claim.
@@ -333,7 +333,7 @@ async fn failing_guard_is_reported_by_rpc() {
 }
 #[tokio::test]
 async fn nonzero_guard_index_is_preserved() {
-    let f = fixture(900);
+    let f = fixture(1615);
     let raw = mutation(&f, |tx| {
         let n::Guards::Credentials(old) = tx.transaction_body.guards.as_ref().unwrap() else {
             panic!()
@@ -383,7 +383,7 @@ async fn nonzero_guard_index_is_preserved() {
 }
 #[tokio::test]
 async fn missing_reference_input_is_reported() {
-    let f = fixture(900);
+    let f = fixture(1615);
     let raw = mutation(&f, |tx| {
         tx.transaction_body.reference_inputs = Some(
             vec![n::TransactionInput::new([0x78; 32].into(), 0)]
@@ -402,7 +402,7 @@ async fn missing_reference_input_is_reported() {
 
 #[tokio::test]
 async fn missing_child_guard_redeemer_is_not_silent() {
-    let f = fixture(900);
+    let f = fixture(1615);
     let raw = mutation(&f, |tx| {
         let mut sub: n::SubTransaction =
             minicbor::decode(&[0x83, 0xa2, 0x00, 0x80, 0x01, 0x80, 0xa0, 0xf6]).unwrap();
@@ -430,7 +430,7 @@ async fn missing_child_guard_redeemer_is_not_silent() {
 
 #[tokio::test]
 async fn missing_guard_script_and_redeemer_are_reported() {
-    let f = fixture(900);
+    let f = fixture(1615);
     let raw = mutation(&f, |tx| {
         tx.transaction_witness_set.redeemer = None;
         tx.transaction_witness_set.plutus_v4_script = None;
@@ -450,7 +450,7 @@ async fn missing_guard_script_and_redeemer_are_reported() {
 async fn native_and_key_only_transactions_need_no_plutus_redeemers() {
     // Original accepted corpus records: native guards, a required native guard
     // with null data, and a key-only transaction.
-    for number in [855, 869, 899] {
+    for number in [1470, 1484, 1608] {
         let f = fixture(number);
         let (evaluated, estimated) = reports(&f, &f.tx);
         assert!(evaluated.unwrap().is_empty());

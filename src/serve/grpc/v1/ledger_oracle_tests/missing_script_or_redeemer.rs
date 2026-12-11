@@ -23,15 +23,15 @@ async fn assert_refused_naming(number: u32, reason: &str) {
 
 #[tokio::test]
 async fn a_script_spend_with_no_redeemer_is_refused() {
-    assert_refused_naming(2176, "redeemer").await;
+    assert_refused_naming(2961, "redeemer").await;
 }
 
 #[tokio::test]
 async fn a_sub_transaction_script_spend_with_no_redeemer_is_refused() {
-    assert_refused_naming(1353, "script").await;
+    assert_refused_naming(2149, "script").await;
 }
 
 #[tokio::test]
 async fn a_script_credential_with_no_script_is_refused() {
-    assert_refused_naming(1638, "missing required script").await;
+    assert_refused_naming(2486, "missing required script").await;
 }

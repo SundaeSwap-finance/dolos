@@ -2774,15 +2774,15 @@ async fn the_collateral_return_supp9_spends_is_served() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn the_vote_delegation_ic551_keeps_is_known() {
+async fn the_vote_delegation_ic614_keeps_is_known() {
     let id = RecordId {
         corpus: CorpusKind::Ic,
-        n: 551,
+        n: 614,
     };
     let (corpus, manifests) = runs_holding(BTreeSet::from([id]));
     let intact = judge(&corpus, &manifests, &Edits::default()).await;
     let text = intact.state.to_string();
-    let line = "\nKNOWN row=S18 ids=ic#551 accounts account=";
+    let line = "\nKNOWN row=S18 ids=ic#614 accounts account=";
     assert!(text.contains(line), "{text}");
     assert!(intact.state.accounts.disagree.is_empty(), "{text}");
     assert!(intact.state.known_stale.is_empty(), "{text}");
@@ -2793,7 +2793,7 @@ async fn the_vote_delegation_ic551_keeps_is_known() {
     assert!(!text.contains(line), "{text}");
     let lines = failing(&deleted, Judge::Accounts);
     assert_eq!(lines.len(), 1, "{lines:?}");
-    let named = " record=ic#551 cells=answer:differ,field:drep outcome=disagree account=";
+    let named = " record=ic#614 cells=answer:differ,field:drep outcome=disagree account=";
     assert!(lines[0].contains(named), "{lines:?}");
 }
 
