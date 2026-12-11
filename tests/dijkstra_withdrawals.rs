@@ -292,7 +292,8 @@ fn synthetic(
                     vkey: key.public_key().as_ref().to_vec().into(),
                     signature: key.sign(hash).as_ref().to_vec().into(),
                 }]);
-            minicbor::to_vec(tx.to_mempool_transaction()).unwrap()
+            tx.form = n::TxForm::Mempool;
+            minicbor::to_vec(&tx).unwrap()
         })
         .collect();
     let w = domain.state().start_writer().unwrap();
@@ -489,7 +490,8 @@ fn registration(
         vkey: key.public_key().as_ref().to_vec().into(),
         signature: key.sign(hash).as_ref().to_vec().into(),
     }]);
-    minicbor::to_vec(tx.to_mempool_transaction()).unwrap()
+    tx.form = n::TxForm::Mempool;
+    minicbor::to_vec(&tx).unwrap()
 }
 
 #[test]

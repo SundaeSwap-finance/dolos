@@ -23,7 +23,7 @@ use pallas::{
         primitives::{
             dijkstra::{
                 Block, BlockBody, BlockTransaction, Header, HeaderBody, HeaderVersionInfo,
-                LeiosHeaderBody, MempoolTransaction, OperationalCert,
+                MempoolTransaction, OperationalCert,
             },
             KeepRaw, MaybeIndefArray, Nullable, VrfCert,
         },
@@ -147,7 +147,7 @@ pub(super) fn block(
         .collect::<Result<_, _>>()?;
     let number = tip.map_or(1, |t| t.number + 1);
     let header = Header {
-        header_body: HeaderBody::Leios(LeiosHeaderBody {
+        header_body: KeepRaw::from(HeaderBody {
             block_number: number,
             slot,
             prev_hash: tip.map(|t| t.hash),
@@ -167,7 +167,7 @@ pub(super) fn block(
                 self_reported_software_tag: 0,
             },
             block_body_contains_leios_cert: false,
-            eb_announcement: Nullable::Null,
+            eb_references_announcement: Nullable::Null,
         }),
         body_signature: vec![0; 448].into(),
     };

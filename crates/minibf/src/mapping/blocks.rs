@@ -10,10 +10,7 @@ use dolos_cardano::ChainSummary;
 use itertools::Itertools as _;
 use pallas::{
     crypto::hash::{Hash, Hasher},
-    ledger::{
-        primitives::dijkstra,
-        traverse::{MultiEraBlock, MultiEraHeader, MultiEraTx},
-    },
+    ledger::traverse::{MultiEraBlock, MultiEraHeader, MultiEraTx},
 };
 
 use super::{bech32_pool, IntoModel};
@@ -187,10 +184,7 @@ impl<'a> BlockModelBuilder<'a> {
                 ),
             ),
             MultiEraHeader::Dijkstra(x) => {
-                let cert = match &x.header_body {
-                    dijkstra::HeaderBody::Praos(body) => &body.operational_cert,
-                    dijkstra::HeaderBody::Leios(body) => &body.operational_cert,
-                };
+                let cert = &x.header_body.operational_cert;
 
                 (
                     Some(hex::encode(cert.operational_cert_hot_vkey.as_slice())),

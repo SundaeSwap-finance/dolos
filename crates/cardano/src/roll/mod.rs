@@ -1219,7 +1219,7 @@ pub(crate) mod dijkstra_fixture {
             bool,
         )>,
     ) -> OwnedMultiEraBlock {
-        let header_body = dijkstra::HeaderBody::Leios(dijkstra::LeiosHeaderBody {
+        let header_body = dijkstra::HeaderBody {
             block_number: 1,
             slot: SLOT,
             prev_hash: Some(Hash::from([9u8; 32])),
@@ -1239,11 +1239,11 @@ pub(crate) mod dijkstra_fixture {
                 self_reported_software_tag: 0,
             },
             block_body_contains_leios_cert: false,
-            eb_announcement: Nullable::Null,
-        });
+            eb_references_announcement: Nullable::Null,
+        };
 
         let header = dijkstra::Header {
-            header_body,
+            header_body: KeepRaw::from(header_body),
             body_signature: Bytes::from(vec![0x18]),
         };
 

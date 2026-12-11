@@ -1336,7 +1336,7 @@ mod tests {
 
             for success in [true, false] {
                 let mut flagged = txs[carrier].as_dijkstra().unwrap().clone();
-                flagged.success = success;
+                flagged.form = pallas::ledger::primitives::dijkstra::TxForm::Block { success };
 
                 let mut flipped = block.txs();
                 flipped[carrier] = MultiEraTx::from_dijkstra(&flagged);
@@ -1397,7 +1397,7 @@ mod tests {
             for success in [true, false] {
                 let mut flagged = original.clone();
                 flagged.transaction_body = KeepRaw::from(body.clone());
-                flagged.success = success;
+                flagged.form = dijkstra::TxForm::Block { success };
 
                 let mut rebuilt = block.txs();
                 rebuilt[carrier] = MultiEraTx::from_dijkstra(&flagged);

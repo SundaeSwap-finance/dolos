@@ -462,7 +462,7 @@ mod made_in_block_tests {
     }
 
     #[test]
-    fn a_sub_transaction_found_by_its_hash_holds_the_top_level_transaction_listing_it() {
+    fn a_sub_transaction_found_by_its_hash_is_placed_at_the_top_level_transaction_listing_it() {
         let (raw, made) = spends_its_own_sub_output();
         let block = MultiEraBlock::decode(&raw).unwrap();
         let txs = BlockTxs::of(&block);
@@ -470,10 +470,13 @@ mod made_in_block_tests {
         let lister = top_level_where(&txs, lists);
 
         let sub = txs.applied(made.0.as_slice()).unwrap();
-        let top = match sub.tx() {
-            MultiEraTx::DijkstraSub(_, top) => Some(MultiEraTx::from_dijkstra(top).hash()),
-            _ => None,
-        };
+        assert!(matches!(sub.tx(), MultiEraTx::DijkstraSub(..)));
+
+        let top = txs
+            .applied_hashes()
+            .find(|(_, hash)| **hash == made.0)
+            .and_then(|(index, _)| txs.at(index))
+            .map(|top| top.tx().hash());
 
         assert_eq!(top, Some(lister.tx().hash()));
     }

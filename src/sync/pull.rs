@@ -709,7 +709,7 @@ mod tests {
 
         (
             header.block_body_contains_leios_cert(),
-            header.eb_announcement().is_some(),
+            header.eb_references_announcement().is_some(),
         )
     }
 
@@ -791,7 +791,7 @@ mod tests {
         let (hash, size) = MultiEraBlock::decode(&parent)
             .unwrap()
             .header()
-            .eb_announcement()
+            .eb_references_announcement()
             .map(|eb| (eb.eb_hash, eb.eb_size))
             .expect("fixture precondition");
 

@@ -490,7 +490,7 @@ impl<T: LeiosTransport> LeiosClient<T> {
     /// it, never a prefix and never an empty list standing in for a failure.
     pub async fn fetch(&mut self, eb: &AnnouncedEndorserBlock) -> Result<Vec<Vec<u8>>, Error> {
         let point: EbId = Point::Specific(eb.slot, eb.hash.to_vec());
-        let announcement = pallas::ledger::primitives::dijkstra::EbAnnouncement {
+        let announcement = pallas::ledger::primitives::dijkstra::EbReferencesAnnouncement {
             eb_hash: eb.hash,
             eb_size: eb.size,
         };
@@ -1122,7 +1122,7 @@ pub(crate) mod tests {
     #[tokio::test]
     async fn a_transaction_is_accepted_whatever_size_its_entry_names() {
         let (body, eb_txs, announced) = real_eb();
-        let own = pallas::ledger::primitives::dijkstra::EbAnnouncement {
+        let own = pallas::ledger::primitives::dijkstra::EbReferencesAnnouncement {
             eb_hash: announced.hash,
             eb_size: announced.size,
         };
@@ -1377,7 +1377,7 @@ pub(crate) mod tests {
             *flag = 0xf4;
         }
 
-        let own = pallas::ledger::primitives::dijkstra::EbAnnouncement {
+        let own = pallas::ledger::primitives::dijkstra::EbReferencesAnnouncement {
             eb_hash: announced.hash,
             eb_size: announced.size,
         };

@@ -7,7 +7,10 @@ use dolos_core::{
 };
 
 use pallas::ledger::{
-    primitives::{dijkstra::BlockTransaction, NetworkId, TransactionInput},
+    primitives::{
+        dijkstra::{BlockTransaction, Tx, TxForm},
+        NetworkId, TransactionInput,
+    },
     traverse::{Era, MultiEraInput, MultiEraOutput, MultiEraTx},
 };
 use pallas_validate::phase1::dijkstra::{dijkstra_ledger_effects, validate_dijkstra_tx_with_time};
@@ -69,6 +72,7 @@ pub fn validate_tx<D: Domain>(
                 .to_pallas_time_context(env.block_slot, crate::utils::stability_window(genesis))?;
             let stored = ledger::StoredLedger::<D>::new(utxos.state())?;
             let unconfirmed = unconfirmed_txs(utxos);
+            let native = block_transaction(native);
             let validated = validate_over_unconfirmed(
                 held,
                 || Ok(utxos.state().read_cursor()?),
@@ -78,7 +82,7 @@ pub fn validate_tx<D: Domain>(
                 |tx, state| dijkstra_ledger_effects(tx, pp, env.network_id, state),
                 |state| {
                     validate_dijkstra_tx_with_time(
-                        native,
+                        &native,
                         &pallas_utxos,
                         pp,
                         &env.block_slot,
@@ -228,8 +232,24 @@ pub fn min_fee<D: Domain>(
     let matches = required_utxos(&tx, utxos)?;
     let resolved = phase_one_utxos(&matches)?;
     Ok(Some(pallas_validate::phase1::dijkstra::dijkstra_min_fee(
-        dijkstra, &resolved, &pp,
+        &block_transaction(dijkstra),
+        &resolved,
+        &pp,
     )?))
+}
+
+/// The block form of a Dijkstra transaction, valid when it was read in the
+/// mempool form.
+fn block_transaction<'b>(tx: &Tx<'b>) -> BlockTransaction<'b> {
+    BlockTransaction {
+        transaction_body: tx.transaction_body.clone(),
+        transaction_witness_set: tx.transaction_witness_set.clone(),
+        auxiliary_data: tx.auxiliary_data.clone(),
+        success: match tx.form {
+            TxForm::Block { success } => success,
+            TxForm::Mempool => true,
+        },
+    }
 }
 
 fn evaluate_decoded<D: Domain>(
@@ -601,7 +621,7 @@ pub fn validation_parameters(
         peras_quorum_threshold_safety_margin: pp
             .peras_quorum_threshold_safety_margin()
             .ok_or_else(|| missing("peras quorum threshold safety margin"))?,
-        ref_inputs_cost_per_multi_asset_policy: pp
+        ref_inputs_cost_per_multi_asset_byte: pp
             .ref_inputs_cost_per_multi_asset_policy()
             .ok_or_else(|| missing("reference inputs cost per multi asset policy"))?,
         ref_inputs_cost_per_datum_byte: pp
@@ -748,7 +768,7 @@ fn admit_unconfirmed<S, F>(
     let Some(native) = tx.as_dijkstra() else {
         return;
     };
-    match effects(native, state) {
+    match effects(&block_transaction(native), state) {
         Ok(delta) => state.delta.extend(delta),
         Err(error) => {
             debug!(tx = %tx.hash(), ?error, "unconfirmed tx left out of the ledger state")
@@ -1399,7 +1419,7 @@ mod parameter_tests {
             peras_target_committee_size: 401,
             peras_bootstrap_round: Some(17),
             peras_quorum_threshold_safety_margin: r(1, 8),
-            ref_inputs_cost_per_multi_asset_policy: 1003,
+            ref_inputs_cost_per_multi_asset_byte: 1003,
             ref_inputs_cost_per_datum_byte: 7,
         };
         assert_eq!(format!("{params:?}"), format!("{expected:?}"));

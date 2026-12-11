@@ -53,7 +53,7 @@ impl EndorserBlockBody {
     /// do not hash to the announced hash.
     pub fn decode_announced(
         cbor: &[u8],
-        announcement: &dijkstra::EbAnnouncement,
+        announcement: &dijkstra::EbReferencesAnnouncement,
     ) -> Result<Self, Error> {
         let block: KeepRaw<dijkstra::EndorserBlock> =
             minicbor::decode(cbor).map_err(|e| Error::InvalidBody(e.to_string()))?;
@@ -75,7 +75,7 @@ impl EndorserBlockBody {
 pub fn certification<'a>(
     parent: Option<&'a MultiEraHeader<'_>>,
     header: &MultiEraHeader<'_>,
-) -> Result<Option<&'a dijkstra::EbAnnouncement>, Error> {
+) -> Result<Option<&'a dijkstra::EbReferencesAnnouncement>, Error> {
     if header.block_body_contains_leios_cert() != Some(true) {
         return Ok(None);
     }
@@ -91,7 +91,7 @@ pub fn certification<'a>(
     }
 
     parent
-        .and_then(|p| p.eb_announcement())
+        .and_then(|p| p.eb_references_announcement())
         .map(Some)
         .ok_or(Error::CertifiesNothing {
             slot: header.slot(),
@@ -141,8 +141,8 @@ mod tests {
         MultiEraBlock::decode(cbor).unwrap()
     }
 
-    fn announced_as(hash: Hash<32>, cbor: &[u8]) -> dijkstra::EbAnnouncement {
-        dijkstra::EbAnnouncement {
+    fn announced_as(hash: Hash<32>, cbor: &[u8]) -> dijkstra::EbReferencesAnnouncement {
+        dijkstra::EbReferencesAnnouncement {
             eb_hash: hash,
             eb_size: cbor.len() as u32,
         }
@@ -152,7 +152,7 @@ mod tests {
         EndorserBlockBody::decode_announced(cbor, &announced_as(Hasher::<256>::hash(cbor), cbor))
     }
 
-    fn own_announcement() -> dijkstra::EbAnnouncement {
+    fn own_announcement() -> dijkstra::EbReferencesAnnouncement {
         let cbor = body();
         announced_as(Hasher::<256>::hash(&cbor), &cbor)
     }
@@ -248,7 +248,7 @@ mod tests {
 
         let read = certification(Some(&parent), &child).unwrap();
 
-        assert_eq!(read, parent.eb_announcement());
+        assert_eq!(read, parent.eb_references_announcement());
         assert!(read.is_some());
     }
 
@@ -354,7 +354,7 @@ mod tests {
         assert_eq!(own.eb_size, 15_303, "fixture precondition");
 
         for eb_size in [0, 15_302, 15_304, u32::MAX] {
-            let announcement = dijkstra::EbAnnouncement {
+            let announcement = dijkstra::EbReferencesAnnouncement {
                 eb_size,
                 ..own.clone()
             };
@@ -453,14 +453,14 @@ mod tests {
     fn a_certificate_after_a_parent_that_announced_nothing_is_refused() {
         let parent = header_cbor(&unrelated());
         let parent = dijkstra_header(&parent);
-        assert!(parent.eb_announcement().is_none(), "fixture precondition");
+        assert!(
+            parent.eb_references_announcement().is_none(),
+            "fixture precondition"
+        );
 
         let child = header_cbor(&certifies_nothing());
         let mut child: dijkstra::Header = minicbor::decode(&child).unwrap();
-        let dijkstra::HeaderBody::Leios(body) = &mut child.header_body else {
-            panic!("fixture precondition: a Leios form header");
-        };
-        body.block_body_contains_leios_cert = true;
+        child.header_body.block_body_contains_leios_cert = true;
         let child = minicbor::to_vec(&child).unwrap();
         let child = dijkstra_header(&child);
         assert_eq!(

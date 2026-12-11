@@ -86,7 +86,7 @@ fn set_dijkstra_pparams(update: &MultiEraParamUpdate, set: &mut PParamsSet) {
         peras_cert_boost => PerasCertBoost,
         peras_target_committee_size => PerasTargetCommitteeSize,
         peras_quorum_threshold_safety_margin => PerasQuorumThresholdSafetyMargin,
-        ref_inputs_cost_per_multi_asset_policy => RefInputsCostPerMultiAssetPolicy,
+        ref_inputs_cost_per_multi_asset_byte => RefInputsCostPerMultiAssetPolicy,
         ref_inputs_cost_per_datum_byte => RefInputsCostPerDatumByte
     );
 

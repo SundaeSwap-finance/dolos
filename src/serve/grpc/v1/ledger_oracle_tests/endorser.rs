@@ -319,7 +319,7 @@ pub(super) fn node_txs(
         (true, Some(endorser)) => {
             let header = parent.header();
             let announced = header
-                .eb_announcement()
+                .eb_references_announcement()
                 .ok_or("the parent announces nothing")?;
             if Hasher::<256>::hash(&endorser.body) != announced.eb_hash {
                 return Err(format!("the stored body is not {}", announced.eb_hash));

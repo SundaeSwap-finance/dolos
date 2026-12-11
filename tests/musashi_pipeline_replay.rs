@@ -213,6 +213,15 @@ fn sub_transactions<'a>(
         .collect()
 }
 
+/// A sub transaction with the facts it copies from the block transaction that
+/// lists it.
+fn multi_era_sub<'a>(
+    sub: &'a dijkstra::SubTransaction<'a>,
+    top: &dijkstra::BlockTransaction<'a>,
+) -> MultiEraTx<'a> {
+    MultiEraTx::from_dijkstra_sub(sub, &dijkstra::Tx::from(top.clone()))
+}
+
 /// The hash of a sub transaction, which is the hash of its body's bytes.
 fn sub_hash(sub: &dijkstra::SubTransaction) -> Hash<32> {
     Hasher::<256>::hash(sub.sub_transaction_body.raw_cbor())
@@ -1061,7 +1070,7 @@ fn paid_to(block: &MultiEraBlock, address: &str) -> Vec<(Hash<32>, usize, u64)> 
 
     let subs = sub_transactions(block)
         .into_iter()
-        .flat_map(|(index, top, _, sub)| paid(&MultiEraTx::from_dijkstra_sub(sub, top), index))
+        .flat_map(|(index, top, _, sub)| paid(&multi_era_sub(sub, top), index))
         .collect::<Vec<_>>();
 
     top_level.into_iter().chain(subs).collect()
@@ -1084,7 +1093,7 @@ fn minibf_address_routes_count_each_sub_transaction() {
             .iter()
             .filter(|(_, top, _, _)| top.success)
             .flat_map(|(_, top, _, sub)| {
-                MultiEraTx::from_dijkstra_sub(sub, top)
+                multi_era_sub(sub, top)
                     .produces()
                     .into_iter()
                     .map(|(_, output)| output.address().unwrap().to_string())
@@ -1202,7 +1211,7 @@ fn minibf_block_routes_count_each_sub_transaction() {
         let by_subs: Vec<(Hash<32>, String, u64)> = subs
             .iter()
             .flat_map(|(_, top, _, sub)| {
-                let tx = MultiEraTx::from_dijkstra_sub(sub, top);
+                let tx = multi_era_sub(sub, top);
                 tx.produces()
                     .into_iter()
                     .map(|(_, output)| {
@@ -1424,7 +1433,7 @@ fn outputs_by_ref(block: &MultiEraBlock) -> HashMap<TxoRef, (String, u64)> {
 
     let subs = sub_transactions(block)
         .into_iter()
-        .flat_map(|(_, top, _, sub)| entry(&MultiEraTx::from_dijkstra_sub(sub, top)));
+        .flat_map(|(_, top, _, sub)| entry(&multi_era_sub(sub, top)));
 
     block.txs().iter().flat_map(entry).chain(subs).collect()
 }

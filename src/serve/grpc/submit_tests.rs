@@ -79,7 +79,8 @@ fn derivative(bytes: &[u8], unsigned: bool, budget: Option<n::ExUnits>) -> Vec<u
             r.ex_units = budget;
         }
     }
-    let encoded = minicbor::to_vec(tx.to_mempool_transaction()).unwrap();
+    tx.form = n::TxForm::Mempool;
+    let encoded = minicbor::to_vec(&tx).unwrap();
     assert_eq!(
         MultiEraTx::decode_for_era(Era::Dijkstra, &encoded)
             .unwrap()
@@ -278,8 +279,11 @@ async fn estimation_rpc_resolves_pending_and_inflight_outputs_without_mutation()
         writer.commit().unwrap();
         // Synthetic mempool prestate: original captured producer, placed directly
         // in the store to isolate lookup. This does not validate that producer.
-        let payload =
-            minicbor::to_vec(producer.as_dijkstra().unwrap().to_mempool_transaction()).unwrap();
+        let payload = minicbor::to_vec(n::Tx {
+            form: n::TxForm::Mempool,
+            ..producer.as_dijkstra().unwrap().clone()
+        })
+        .unwrap();
         domain
             .mempool()
             .receive(MempoolTx::new(
@@ -435,7 +439,8 @@ async fn estimation_rpc_submission_still_enforces_phase_two() {
             Some(n::Guards::AddrKeyhashes(vec![owner].try_into().unwrap()));
     }
     let pp = dolos_cardano::load_effective_pparams::<ToyDomain>(domain.state()).unwrap();
-    let seal = |tx: &mut n::BlockTransaction<'_>, budget| {
+    tx.form = n::TxForm::Mempool;
+    let seal = |tx: &mut n::Tx<'_>, budget| {
         for r in tx
             .transaction_witness_set
             .redeemer
@@ -464,7 +469,7 @@ async fn estimation_rpc_submission_still_enforces_phase_two() {
             vkey: key.public_key().as_ref().to_vec().into(),
             signature: key.sign(hash).as_ref().to_vec().into(),
         }]);
-        minicbor::to_vec(tx.to_mempool_transaction()).unwrap()
+        minicbor::to_vec(&*tx).unwrap()
     };
     let signed = seal(&mut tx, budget(18485, 4805428));
     domain.validate_tx(&domain.read_chain(), &signed).unwrap();

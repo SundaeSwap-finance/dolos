@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use dolos::sync::endorser::EndorserBlockBody;
 use pallas::codec::minicbor::{self, bytes::ByteSlice};
 use pallas::crypto::hash::{Hash, Hasher};
-use pallas::ledger::primitives::dijkstra::EbAnnouncement;
+use pallas::ledger::primitives::dijkstra::EbReferencesAnnouncement;
 use pallas::ledger::traverse::{Era, MultiEraBlock, MultiEraTx};
 use serde::Deserialize;
 
@@ -280,7 +280,7 @@ fn every_endorser_block_verifies_against_its_announcement() {
             f.name
         );
 
-        let announcement = EbAnnouncement {
+        let announcement = EbReferencesAnnouncement {
             eb_hash: hash32("endorser block", &f.name, &f.endorser_hash),
             eb_size: f.bytes as u32,
         };
@@ -332,7 +332,7 @@ fn each_fixture_shows_the_shape_it_was_cut_for() {
     let raw = read_bytes(&with_txs.files[0]);
     let block = MultiEraBlock::decode(&raw).expect("the announcing block decodes");
     assert!(
-        block.header().eb_announcement().is_some(),
+        block.header().eb_references_announcement().is_some(),
         "the announcing fixture carries no announcement"
     );
     assert!(
@@ -344,7 +344,7 @@ fn each_fixture_shows_the_shape_it_was_cut_for() {
     let raw = read_bytes(&quiet.files[0]);
     let block = MultiEraBlock::decode(&raw).expect("the quiet block decodes");
     assert!(
-        block.header().eb_announcement().is_some(),
+        block.header().eb_references_announcement().is_some(),
         "the quiet announcing fixture carries no announcement"
     );
     assert_eq!(

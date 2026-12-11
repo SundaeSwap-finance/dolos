@@ -179,7 +179,8 @@ fn unregistration_of_an_unregistered_credential_rejects() {
             .unwrap(),
     );
     native.transaction_body = KeepRaw::from(body);
-    let mutated = minicbor::to_vec(native.to_mempool_transaction()).unwrap();
+    native.form = n::TxForm::Mempool;
+    let mutated = minicbor::to_vec(&native).unwrap();
     evaluate(&domain, &mutated).unwrap();
     let e = domain
         .validate_tx(&domain.read_chain(), &mutated)
@@ -344,7 +345,8 @@ fn independent_registrations() -> (
             vkey: key.public_key().as_ref().to_vec().into(),
             signature: key.sign(hash).as_ref().to_vec().into(),
         }]);
-        minicbor::to_vec(tx.to_mempool_transaction()).unwrap()
+        tx.form = n::TxForm::Mempool;
+        minicbor::to_vec(&tx).unwrap()
     });
     let writer = domain.state().start_writer().unwrap();
     writer.apply_utxoset(&delta).unwrap();
@@ -459,7 +461,8 @@ fn v4_reference_script_beside_a_v3_script_evaluates() {
     references.push(extra);
     body.reference_inputs = n::NonEmptySet::from_vec(references);
     native.transaction_body = KeepRaw::from(body);
-    let mutated = minicbor::to_vec(native.to_mempool_transaction()).unwrap();
+    native.form = n::TxForm::Mempool;
+    let mutated = minicbor::to_vec(&native).unwrap();
     let results = evaluate(&domain, &mutated).unwrap();
     assert!(
         !results.is_empty() && results.iter().all(|x| x.success),
@@ -504,11 +507,8 @@ fn a_subtransaction_running_a_plutus_v1_to_v3_script_is_refused() {
     let mut body = (*native.transaction_body).clone();
     body.sub_transactions = Some(vec![child].try_into().unwrap());
     native.transaction_body = KeepRaw::from(body);
-    let error = evaluate(
-        &domain,
-        &minicbor::to_vec(native.to_mempool_transaction()).unwrap(),
-    )
-    .unwrap_err();
+    native.form = n::TxForm::Mempool;
+    let error = evaluate(&domain, &minicbor::to_vec(&native).unwrap()).unwrap_err();
     let refusal = ContextFailure::LegacyScriptInSubtransaction.as_str();
     assert!(
         matches!(&error, ChainError::Phase2EvaluationError(text) if text.ends_with(refusal)),
