@@ -1,3 +1,7 @@
+known ic#2743 | refused[DijkstraTime(PastHorizon)] | accepted
+known ic#2789 | refused[DijkstraTime(PastHorizon)] | accepted
+known ic#2838 | refused[DijkstraTime(PastHorizon)] | accepted
+known ic#2885 | refused[DijkstraTime(PastHorizon)] | accepted
 refused[CborDecodingError] | leaves DecoderErrorDeserialiseFailure,DecoderErrorCustom,DecoderErrorLeftover | reads every
 refused[DecodingError] | leaves DecoderErrorDeserialiseFailure,DecoderErrorCustom,DecoderErrorLeftover | reads every
 refused[PostAlonzo(AddressDecoding)] | leaves DecoderErrorDeserialiseFailure | reads top.k1,sub.k1

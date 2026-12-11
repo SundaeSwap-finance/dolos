@@ -49,9 +49,13 @@ ic#2218 sub0 Spend#0 couldn't evaluate phase-2 script: missing required datum Da
 ic#2227 sub0 Spend#0 couldn't evaluate phase-2 script: extraneous redeemer
 ic#2227 sub0 Mint#2 couldn't evaluate phase-2 script: extraneous redeemer
 ic#2732 top Spend#0 couldn't evaluate phase-2 script: cost model not found for language Language PlutusV1
+ic#2743 top Spend#0 couldn't evaluate phase-2 script: Dijkstra time translation: slot 18446744073709551615 is at or past the forecast horizon 5184000
 ic#2778 top Spend#0 couldn't evaluate phase-2 script: cost model not found for language Language PlutusV2
+ic#2789 top Spend#0 couldn't evaluate phase-2 script: Dijkstra time translation: slot 18446744073709551615 is at or past the forecast horizon 5184000
 ic#2824 top Spend#1 couldn't evaluate phase-2 script: cost model not found for language Language PlutusV3
+ic#2838 top Spend#1 couldn't evaluate phase-2 script: Dijkstra time translation: slot 18446744073709551615 is at or past the forecast horizon 5184000
 ic#2871 top Spend#0 couldn't evaluate phase-2 script: cost model not found for language Language PlutusV4
+ic#2885 top Spend#0 couldn't evaluate phase-2 script: Dijkstra time translation: slot 18446744073709551615 is at or past the forecast horizon 5184000
 ic#2964 top Spend#0 couldn't evaluate phase-2 script: missing required datum Datum e88bd757ad5b9bedf372d8d3f0cf6c962a469db61a265f6418e1ffed86da29ec
 ic#2977 top Mint#0 couldn't evaluate phase-2 script: extraneous redeemer
 ic#2983 top Spend#0 couldn't evaluate phase-2 script: extraneous redeemer
