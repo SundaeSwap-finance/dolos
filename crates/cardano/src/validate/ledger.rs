@@ -17,7 +17,7 @@ use pallas_validate::utils::{
         DijkstraLedgerState, DijkstraPool, DijkstraPoolParams, DijkstraProposal,
         DijkstraProposalAction,
     },
-    ValidationError,
+    PoolParam, ValidationError,
 };
 
 use crate::model::{
@@ -90,6 +90,12 @@ impl<'a, D: Domain> StoredLedger<'a, D> {
             .map(|record| record.map(|(_, pool)| pool).map_err(unavailable))
             .collect()
     }
+
+    fn stored_pool(&self, operator: &Hash<28>) -> Result<Option<PoolState>, ValidationError> {
+        self.state
+            .read_entity_typed::<PoolState>(PoolState::NS, &EntityKey::from(operator.as_slice()))
+            .map_err(unavailable)
+    }
 }
 
 /// The balance a registered account holds in `epoch`.
@@ -130,6 +136,23 @@ pub(crate) fn registered_pool(pool: &PoolState) -> Option<DijkstraPool> {
         bls: bls_key(&live.params),
         future_bls: next.and_then(|x| bls_key(&x.params)),
     })
+}
+
+/// The parameters of a registered stored pool, its scheduled ones if it has
+/// them, else its live ones, without the BLS key.
+pub(crate) fn latest_params(pool: &PoolState) -> Option<DijkstraPoolParams> {
+    let live = pool.snapshot.live().filter(|x| !x.is_retired)?;
+    let params = &pool.snapshot.next().unwrap_or(live).params;
+    Some(DijkstraPoolParams(PoolParam {
+        vrf_keyhash: params.vrf_keyhash,
+        pledge: params.pledge,
+        cost: params.cost,
+        margin: params.margin.clone(),
+        reward_account: params.reward_account.clone().into(),
+        pool_owners: params.pool_owners.clone(),
+        relays: params.relays.clone(),
+        pool_metadata: params.pool_metadata.clone(),
+    }))
 }
 
 /// What later proposals and votes read of a stored governance action.
@@ -184,11 +207,10 @@ impl<D: Domain> DijkstraLedgerState for StoredLedger<'_, D> {
     }
 
     fn pool(&self, operator: &Hash<28>) -> Result<Option<DijkstraPool>, ValidationError> {
-        let pool = self
-            .state
-            .read_entity_typed::<PoolState>(PoolState::NS, &EntityKey::from(operator.as_slice()))
-            .map_err(unavailable)?;
-        Ok(pool.as_ref().and_then(registered_pool))
+        Ok(self
+            .stored_pool(operator)?
+            .as_ref()
+            .and_then(registered_pool))
     }
 
     fn vrf_count(&self, vrf: &Hash<32>) -> Result<u64, ValidationError> {
@@ -210,9 +232,9 @@ impl<D: Domain> DijkstraLedgerState for StoredLedger<'_, D> {
 
     fn latest_pool_params(
         &self,
-        _operator: &Hash<28>,
+        operator: &Hash<28>,
     ) -> Result<Option<DijkstraPoolParams>, ValidationError> {
-        Ok(None)
+        Ok(self.stored_pool(operator)?.as_ref().and_then(latest_params))
     }
 
     fn drep(&self, credential: &StakeCredential) -> Result<Option<DijkstraDRep>, ValidationError> {
@@ -375,5 +397,39 @@ mod tests {
             (hex_of(registered.bls), hex_of(registered.future_bls)),
             (Some(ACTIVE_HASH.into()), Some(FUTURE_HASH.into()))
         );
+    }
+
+    fn expected(vrf: u8) -> Option<DijkstraPoolParams> {
+        Some(DijkstraPoolParams(PoolParam {
+            vrf_keyhash: Hash::from([vrf; 32]),
+            pledge: 10,
+            cost: 20,
+            margin: RationalNumber {
+                numerator: 1,
+                denominator: 2,
+            },
+            reward_account: [[0xe0].as_slice(), &[3; 28]].concat().into(),
+            pool_owners: vec![Hash::from([4; 28])],
+            relays: vec![],
+            pool_metadata: None,
+        }))
+    }
+
+    #[test]
+    fn a_retired_pool_has_no_latest_parameters() {
+        let stored = pool(params(1, None), true, Some(params(2, None)));
+        assert_eq!(latest_params(&stored), None);
+    }
+
+    #[test]
+    fn a_pool_without_scheduled_parameters_has_its_live_ones_as_its_latest() {
+        let stored = pool(params(1, Some(ACTIVE_KEY)), false, None);
+        assert_eq!(latest_params(&stored), expected(1));
+    }
+
+    #[test]
+    fn a_pool_with_scheduled_parameters_has_them_as_its_latest() {
+        let stored = pool(params(1, None), false, Some(params(2, Some(FUTURE_KEY))));
+        assert_eq!(latest_params(&stored), expected(2));
     }
 }
