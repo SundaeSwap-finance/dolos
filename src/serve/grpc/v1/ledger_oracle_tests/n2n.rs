@@ -14,7 +14,8 @@ use pallas::{
         behavior::initiator::{DisconnectReason, InitiatorCommand, InitiatorEvent},
         protocol::{
             handshake::{
-                n2n::{VersionData, VersionTable, LEIOS_MIN_VERSION},
+                self,
+                n2n::{VersionData, LEIOS_MIN_VERSION},
                 Message, RefuseReason,
             },
             leiosfetch,
@@ -166,13 +167,11 @@ fn shown<T: fmt::Display>(value: Option<T>) -> String {
 fn version_data(f: &mut fmt::Formatter<'_>, version: u64, data: &VersionData) -> fmt::Result {
     write!(
         f,
-        " version={version} magic={} initiator_only_diffusion_mode={} peer_sharing={} query={} \
-         peras_support={}",
+        " version={version} magic={} initiator_only_diffusion_mode={} peer_sharing={} query={}",
         data.network_magic,
         data.initiator_only_diffusion_mode,
         shown(data.peer_sharing),
         shown(data.query),
-        shown(data.peras_support),
     )
 }
 
@@ -189,20 +188,59 @@ impl fmt::Display for Handshake {
     }
 }
 
+/// The version data of one entry of a proposal, as the proposal writes it.
+#[derive(Debug, Clone)]
+enum Offered {
+    /// The version data as the head writes it.
+    Head(VersionData),
+    /// The four fields of the head followed by a Peras support flag of false.
+    FiveFields(VersionData),
+}
+
+impl minicbor::Encode<()> for Offered {
+    fn encode<W: minicbor::encode::Write>(
+        &self,
+        e: &mut minicbor::Encoder<W>,
+        _ctx: &mut (),
+    ) -> Result<(), minicbor::encode::Error<W::Error>> {
+        match self {
+            Self::Head(data) => e.encode(data)?,
+            Self::FiveFields(data) => e
+                .array(5)?
+                .u64(data.network_magic)?
+                .bool(data.initiator_only_diffusion_mode)?
+                .encode(data.peer_sharing)?
+                .encode(data.query)?
+                .bool(false)?,
+        };
+        Ok(())
+    }
+}
+
 /// The handshake proposal message offering `table`, as it goes on the wire.
-fn proposed(table: VersionTable) -> Vec<u8> {
+fn proposed<D>(table: handshake::VersionTable<D>) -> Vec<u8>
+where
+    D: minicbor::Encode<()> + fmt::Debug + Clone,
+{
     minicbor::to_vec(Message::Propose(table)).expect("a proposal encodes")
 }
 
 /// The proposals whose replies the fixture records: the head's, and the head's
 /// with each defect a client could make in it.
 fn recorded_proposals(magic: u64) -> Vec<(&'static str, Vec<u8>)> {
-    let mut five_fields = proposal(magic);
-    for (version, data) in five_fields.values.iter_mut() {
-        if *version >= LEIOS_MIN_VERSION {
-            data.peras_support = Some(false);
-        }
-    }
+    let five_fields = handshake::VersionTable {
+        values: proposal(magic)
+            .values
+            .into_iter()
+            .map(|(version, data)| {
+                if version >= LEIOS_MIN_VERSION {
+                    (version, Offered::FiveFields(data))
+                } else {
+                    (version, Offered::Head(data))
+                }
+            })
+            .collect(),
+    };
     vec![
         ("head", proposed(proposal(magic))),
         ("v16-five-fields", proposed(five_fields)),
@@ -511,7 +549,10 @@ mod tests {
             Reply::Accepted(version, data) => {
                 assert!(version >= LEIOS_MIN_VERSION, "accepted version {version}");
                 assert_eq!(data.network_magic, MAGIC);
-                assert!(data.peras_support.is_none(), "{data:?}");
+                assert!(
+                    data.peer_sharing.is_some() && data.query.is_some(),
+                    "{data:?}"
+                );
             }
             Reply::VersionMismatch(versions) => {
                 panic!("the node offers none of the versions, only {versions:?}")
@@ -602,7 +643,10 @@ mod tests {
         let session = session(transport, &peer, MAGIC, &[certified]).await;
 
         assert!(
-            matches!(&session.handshake, Handshake::Leios(16, data) if data.peras_support.is_none()),
+            matches!(
+                &session.handshake,
+                Handshake::Leios(16, data) if data.peer_sharing.is_some() && data.query.is_some()
+            ),
             "{}",
             session.handshake
         );

@@ -213,7 +213,7 @@ impl LedgerTx {
             let hash = (language != ScriptLanguage::Native).then_some(hash);
             Some((language, hash))
         });
-        let native = tx.multi_era_aux_native_scripts().into_iter();
+        let native = tx.multi_era_aux_native_scripts_with_bytes().into_iter();
         let native = native.map(|_| Some((ScriptLanguage::Native, None)));
         let v1 = tx.aux_plutus_v1_scripts().iter();
         let v1 = v1.map(|s| plutus(ScriptLanguage::PlutusV1, &s.0));
