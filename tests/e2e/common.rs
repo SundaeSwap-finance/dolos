@@ -1,8 +1,7 @@
 #![allow(dead_code)]
 
-use std::cell::RefCell;
 use std::io::{BufRead, BufReader};
-use std::net::{TcpListener, TcpStream};
+use std::net::{SocketAddr, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
@@ -43,9 +42,19 @@ pub const SCENARIOS: &[Scenario] = &[
     },
 ];
 
-/// The listen address a scenario fixture gives every server, which a workspace
-/// replaces with a port of its own.
+/// The listen address a scenario fixture gives every server, so that the
+/// kernel picks each port.
 const UNASSIGNED: &str = r#"listen_address = "[::]:0""#;
+
+/// The text before the address in the line each server logs once it is bound,
+/// by the config section that configures it.
+const LISTENING: &[(&str, &str)] = &[
+    ("serve.grpc", "grpc listening addr="),
+    ("serve.minibf", "minibf listening addr="),
+    ("serve.trp", "trp listening addr="),
+    ("serve.minikupo", "minikupo listening addr="),
+    ("relay", "ouroboros listening addr="),
+];
 
 /// The interval at which a wait polls for its event.
 const POLL: Duration = Duration::from_millis(100);
@@ -77,13 +86,12 @@ fn fixture_path(scenario: &Scenario) -> PathBuf {
 /// existed, since libtest runs the tests in a binary in parallel.
 ///
 /// A workspace is that fixture copied per test: its own `dolos.toml` under
-/// `CARGO_TARGET_TMPDIR`, and its own ports, so the suite stays parallel and
-/// adding a second test to a scenario stays safe.
+/// `CARGO_TARGET_TMPDIR`, and every server on a port the kernel picks, so the
+/// suite stays parallel and adding a second test to a scenario stays safe.
 pub struct ScenarioWorkspace {
     name: &'static str,
     expect_ports: bool,
-    ports: Vec<(String, u16)>,
-    held: RefCell<Vec<TcpListener>>,
+    servers: Vec<(&'static str, &'static str)>,
     dir: TempDir,
     relay: Option<Relay>,
 }
@@ -99,32 +107,25 @@ impl ScenarioWorkspace {
         let config = std::fs::read_to_string(&fixture)
             .unwrap_or_else(|err| panic!("failed to read {}: {err}", fixture.display()));
 
-        let (rewritten, assigned) = assign_ports(&config);
-        let (rewritten, relay) = stand_in_relay(&rewritten);
+        let servers = servers_on_port_zero(&config);
+        let (rewritten, relay) = stand_in_relay(&config);
 
         assert_eq!(
             scenario.expect_ports,
-            !assigned.is_empty(),
+            !servers.is_empty(),
             "scenario {} declares expect_ports {} but its dolos.toml has {} servers on port 0",
             scenario.name,
             scenario.expect_ports,
-            assigned.len(),
+            servers.len(),
         );
 
         std::fs::write(dir.path().join("dolos.toml"), rewritten)
             .expect("failed to write workspace config");
 
-        let ports = assigned
-            .iter()
-            .map(|(section, l)| (section.clone(), l.local_addr().expect("a held port").port()))
-            .collect();
-        let held = assigned.into_iter().map(|(_, l)| l).collect();
-
         Self {
             name: scenario.name,
             expect_ports: scenario.expect_ports,
-            ports,
-            held: RefCell::new(held),
+            servers,
             dir,
             relay,
         }
@@ -142,25 +143,8 @@ impl ScenarioWorkspace {
         self.expect_ports
     }
 
-    /// Every port the workspace was given, whatever its section.
-    pub fn ports(&self) -> impl Iterator<Item = u16> + '_ {
-        self.ports.iter().map(|(_, port)| *port)
-    }
-
-    /// The ports the workspace gave to the `serve` sections of its config.
-    pub fn served_ports(&self) -> impl Iterator<Item = u16> + '_ {
-        self.ports
-            .iter()
-            .filter(|(section, _)| section.starts_with("serve."))
-            .map(|(_, port)| *port)
-    }
-
-    /// Starts the daemon on this workspace once the ports it was given are free
-    /// again.
+    /// Starts the daemon on this workspace.
     pub fn spawn_daemon(&self) -> Daemon {
-        self.held.borrow_mut().clear();
-        assert_ports_released(self);
-
         let mut child = prepare_scenario_process(self)
             .args(["daemon"])
             .env("NO_COLOR", "1")
@@ -186,30 +170,27 @@ impl ScenarioWorkspace {
     }
 }
 
-/// Gives every server a scenario config puts on port 0 a port of its own, held
-/// bound until the daemon starts, and changes nothing else in the config.
-fn assign_ports(config: &str) -> (String, Vec<(String, TcpListener)>) {
-    let mut assigned = Vec::new();
-    let mut section = String::new();
-    let mut rewritten = String::with_capacity(config.len());
+/// The section and the listening line of every server a scenario config puts
+/// on port 0.
+fn servers_on_port_zero(config: &str) -> Vec<(&'static str, &'static str)> {
+    let mut servers = Vec::new();
+    let mut section = "";
 
-    for line in config.split_inclusive('\n') {
+    for line in config.lines() {
         if let Some(header) = line.trim().strip_prefix('[') {
-            section = header.trim_end_matches(']').to_string();
+            section = header.trim_end_matches(']');
         }
 
-        if line.trim_end() != UNASSIGNED {
-            rewritten.push_str(line);
-            continue;
+        if line.trim_end() == UNASSIGNED {
+            let server = LISTENING
+                .iter()
+                .find(|(name, _)| *name == section)
+                .unwrap_or_else(|| panic!("no listening line is known for [{section}]"));
+            servers.push(*server);
         }
-
-        let listener = TcpListener::bind("[::]:0").expect("the kernel assigns a free port");
-        let port = listener.local_addr().expect("a bound port").port();
-        rewritten.push_str(&line.replace("[::]:0", &format!("[::]:{port}")));
-        assigned.push((section.clone(), listener));
     }
 
-    (rewritten, assigned)
+    servers
 }
 
 /// Moves a scenario's upstream peer to a loopback relay that serves the
@@ -261,6 +242,14 @@ impl Daemon {
             .filter_map(|line| line.split_once(ROLLED)?.1.split_once('(')?.0.parse().ok())
             .max()
     }
+
+    /// The port of the address the daemon logged after `listening`.
+    pub fn port_after(&self, listening: &str) -> Option<u16> {
+        self.log.lock().unwrap().iter().find_map(|line| {
+            let address = line.split_once(listening)?.1.split_whitespace().next()?;
+            Some(address.parse::<SocketAddr>().ok()?.port())
+        })
+    }
 }
 
 impl std::ops::Deref for Daemon {
@@ -287,13 +276,29 @@ pub fn wait_for(daemon: &mut Daemon, what: &str, mut ready: impl FnMut(&Daemon) 
     }
 }
 
-/// Waits until every port a `serve` section was given accepts a connection.
-pub fn wait_for_ports(workspace: &ScenarioWorkspace, daemon: &mut Daemon) {
-    for port in workspace.served_ports() {
-        wait_for(daemon, &format!("port {port} accepted"), |_| {
-            TcpStream::connect(("127.0.0.1", port)).is_ok()
+/// Waits until every server on port 0 has logged its address and every `serve`
+/// server accepts a connection, and returns their ports.
+pub fn wait_for_ports(workspace: &ScenarioWorkspace, daemon: &mut Daemon) -> Vec<u16> {
+    let mut ports = Vec::new();
+
+    for (section, listening) in &workspace.servers {
+        let mut port = None;
+        wait_for(daemon, &format!("[{section}] logged its address"), |d| {
+            port = d.port_after(listening);
+            port.is_some()
         });
+        let port = port.expect("the wait returns once the port is logged");
+
+        if section.starts_with("serve.") {
+            wait_for(daemon, &format!("port {port} accepted"), |_| {
+                TcpStream::connect(("127.0.0.1", port)).is_ok()
+            });
+        }
+
+        ports.push(port);
     }
+
+    ports
 }
 
 /// Waits until the file at `relative_path` in the workspace exists.
@@ -311,8 +316,8 @@ pub fn wait_for_block(daemon: &mut Daemon) {
     });
 }
 
-pub fn assert_ports_released(workspace: &ScenarioWorkspace) {
-    for port in workspace.ports() {
+pub fn assert_ports_released(ports: &[u16]) {
+    for &port in ports {
         assert!(
             TcpStream::connect(("127.0.0.1", port)).is_err(),
             "port {port} accepts connections"

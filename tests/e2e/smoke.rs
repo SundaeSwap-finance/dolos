@@ -16,7 +16,7 @@ fn daemon_runs(workspace: &ScenarioWorkspace) {
 
     let mut guard = workspace.spawn_daemon();
 
-    wait_for_ports(workspace, &mut guard);
+    let ports = wait_for_ports(workspace, &mut guard);
     if workspace.expect_ports() {
         wait_for_file(workspace, &mut guard, "dolos.socket");
     }
@@ -24,7 +24,7 @@ fn daemon_runs(workspace: &ScenarioWorkspace) {
 
     shutdown_gracefully(&mut guard);
 
-    assert_ports_released(workspace);
+    assert_ports_released(&ports);
     assert_file_released(workspace, "dolos.socket");
 
     // The custom network produces its own blocks, so it is the scenario that
@@ -128,3 +128,35 @@ test_for_scenario!(daemon_runs_for_preview_min_implicit, daemon_runs, 2);
 test_for_scenario!(daemon_runs_for_mainnet_full_implicit, daemon_runs, 3);
 test_for_scenario!(daemon_runs_for_preprod_full_implicit, daemon_runs, 4);
 test_for_scenario!(daemon_runs_for_custom_network, daemon_runs, 5);
+
+/// Holds `port` bound on the IPv6 wildcard address until the returned socket
+/// drops, so the second daemon starts while its old ports are taken.
+fn take_port(port: u16) -> socket2::Socket {
+    let socket =
+        socket2::Socket::new(socket2::Domain::IPV6, socket2::Type::STREAM, None).expect("a socket");
+    let address = std::net::SocketAddr::from((std::net::Ipv6Addr::UNSPECIFIED, port));
+    socket.bind(&address.into()).expect("the old port is free");
+    socket
+}
+
+#[test]
+fn daemon_restarts_when_its_old_ports_are_taken() {
+    let workspace = ScenarioWorkspace::new(&SCENARIOS[5]);
+    reset_and_bootstrap(&workspace);
+
+    let mut first = workspace.spawn_daemon();
+    let old = wait_for_ports(&workspace, &mut first);
+    shutdown_gracefully(&mut first);
+
+    let _taken: Vec<_> = old.iter().map(|port| take_port(*port)).collect();
+
+    let mut second = workspace.spawn_daemon();
+    let new = wait_for_ports(&workspace, &mut second);
+    shutdown_gracefully(&mut second);
+
+    assert_eq!(new.len(), old.len());
+    assert!(
+        new.iter().all(|port| !old.contains(port)),
+        "the second daemon logged {new:?} while {old:?} were taken"
+    );
+}
