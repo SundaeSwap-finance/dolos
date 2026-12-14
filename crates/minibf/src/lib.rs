@@ -20,7 +20,7 @@ use std::{
     ops::{Deref, Range},
 };
 use tower_http::{cors::CorsLayer, normalize_path::NormalizePathLayer, trace};
-use tracing::Level;
+use tracing::{info, Level};
 
 use dolos_core::{
     config::MinibfConfig, ArchiveStore as _, AsyncQueryFacade, BlockSlot, CancelToken, Domain,
@@ -703,12 +703,15 @@ where
 {
     type Config = MinibfConfig;
 
-    async fn run(cfg: Self::Config, domain: D, cancel: C) -> Result<(), ServeError> {
-        let app = build_router(cfg.clone(), domain);
-
+    async fn run(mut cfg: Self::Config, domain: D, cancel: C) -> Result<(), ServeError> {
         let listener = tokio::net::TcpListener::bind(cfg.listen_address)
             .await
             .map_err(ServeError::BindError)?;
+
+        cfg.listen_address = listener.local_addr().map_err(ServeError::BindError)?;
+        info!(addr = %cfg.listen_address, "minibf listening");
+
+        let app = build_router(cfg, domain);
 
         axum::serve(listener, ServiceExt::<Request>::into_make_service(app))
             .with_graceful_shutdown(async move { cancel.cancelled().await })

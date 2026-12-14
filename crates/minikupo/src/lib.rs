@@ -10,7 +10,7 @@ use dolos_core::{config::MinikupoConfig, AsyncQueryFacade, CancelToken, Domain, 
 use pallas::{codec::minicbor, crypto::hash::Hash};
 use std::ops::Deref;
 use tower_http::{cors::CorsLayer, normalize_path::NormalizePathLayer, trace};
-use tracing::Level;
+use tracing::{info, Level};
 
 use crate::types::BadRequest;
 
@@ -182,6 +182,9 @@ where
         let listener = tokio::net::TcpListener::bind(cfg.listen_address)
             .await
             .map_err(ServeError::BindError)?;
+
+        let addr = listener.local_addr().map_err(ServeError::BindError)?;
+        info!(%addr, "minikupo listening");
 
         axum::serve(listener, ServiceExt::<Request>::into_make_service(app))
             .with_graceful_shutdown(async move { cancel.cancelled().await })

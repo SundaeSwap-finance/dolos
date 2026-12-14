@@ -1,4 +1,5 @@
 use dolos_core::config::GrpcConfig;
+use tonic::transport::server::TcpIncoming;
 use tonic::transport::{Certificate, Server, ServerTlsConfig};
 use tower_http::cors::CorsLayer;
 use tracing::{info, warn};
@@ -96,7 +97,7 @@ where
     type Config = GrpcConfig;
 
     async fn run(cfg: Self::Config, domain: D, cancel: C) -> Result<(), ServeError> {
-        let addr = cfg.listen_address.parse().unwrap();
+        let addr: std::net::SocketAddr = cfg.listen_address.parse().unwrap();
 
         let sync_v1alpha = v1alpha::spec::sync::sync_service_server::SyncServiceServer::new(
             v1alpha::sync::SyncServiceImpl::new(domain.clone(), cancel.clone()),
@@ -180,7 +181,16 @@ where
                 .map_err(|e| ServeError::Internal(e.into()))?;
         }
 
-        info!("serving via gRPC on address: {}", cfg.listen_address);
+        let listener = tokio::net::TcpListener::bind(addr)
+            .await
+            .map_err(ServeError::BindError)?;
+
+        let addr = listener.local_addr().map_err(ServeError::BindError)?;
+        info!(%addr, "grpc listening");
+
+        // TCP_NODELAY on and no TCP keepalive.
+        let incoming =
+            TcpIncoming::from_listener(listener, true, None).map_err(ServeError::Internal)?;
 
         // to allow GrpcWeb we must enable http1
         server
@@ -197,7 +207,7 @@ where
             .add_service(tonic_web::enable(watch_v1beta))
             .add_service(tonic_web::enable(watch_v1))
             .add_service(reflection)
-            .serve_with_shutdown(addr, cancel.cancelled())
+            .serve_with_incoming_shutdown(incoming, cancel.cancelled())
             .await
             .map_err(|e| ServeError::Internal(e.into()))?;
 

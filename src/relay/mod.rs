@@ -56,7 +56,8 @@ async fn accept_peer_connections<D: Domain, C: CancelToken>(
         .await
         .map_err(ServeError::BindError)?;
 
-    info!(addr = &config.service.listen_address, "ouroboros listening");
+    let addr = listener.local_addr().map_err(ServeError::BindError)?;
+    info!(%addr, "ouroboros listening");
 
     loop {
         let peer = PeerServer::accept_with_timeout(

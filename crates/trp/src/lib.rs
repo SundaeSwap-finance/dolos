@@ -42,6 +42,9 @@ impl<D: Domain + SubmitExt, C: CancelToken> dolos_core::Driver<D, C> for Driver 
             .await
             .map_err(ServeError::BindError)?;
 
+        let addr = server.local_addr().map_err(ServeError::BindError)?;
+        info!(%addr, "trp listening");
+
         let mut module = RpcModule::new(Context {
             domain,
             config: Arc::new(cfg.clone()),
