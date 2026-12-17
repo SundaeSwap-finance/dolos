@@ -37,7 +37,7 @@ jobs:
       DOLOS: SundaeSwap-finance/dolos@leios-musashi
       WORKFLOW: pallas-pin.yml
       CI_WORKFLOW: docker.yml
-      PIN_MODE: propose
+      PIN_MODE: apply
       PALLAS_SHA: ${{ inputs.pallas_sha }}
       EVENT: ${{ github.event_name }}
     steps:
