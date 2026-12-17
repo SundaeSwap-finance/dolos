@@ -460,14 +460,8 @@ pub fn validation_parameters(
             .fixed_offset(),
         epoch_length: pp.ensure_epoch_length()?,
         slot_length: pp.ensure_slot_length()?,
-        minfee_a: u32_param(
-            pp.min_fee_a().ok_or_else(|| missing("min fee a"))?,
-            "min fee a",
-        )?,
-        minfee_b: u32_param(
-            pp.min_fee_b().ok_or_else(|| missing("min fee b"))?,
-            "min fee b",
-        )?,
+        minfee_a: pp.min_fee_a().ok_or_else(|| missing("min fee a"))?,
+        minfee_b: pp.min_fee_b().ok_or_else(|| missing("min fee b"))?,
         max_transaction_size: u32_param(
             pp.max_transaction_size()
                 .ok_or_else(|| missing("max transaction size"))?,
@@ -1505,6 +1499,19 @@ mod parameter_tests {
             refused,
             ChainError::InvalidConfig(x) if x == "cost model key 256 exceeds u8"
         ));
+    }
+
+    #[test]
+    fn min_fees_beyond_u32_are_kept() {
+        let fee_a = u64::from(u32::MAX) + 1;
+        let fee_b = u64::from(u32::MAX) + 2;
+        let set = active().with(P::MinFeeA(fee_a)).with(P::MinFeeB(fee_b));
+        let MultiEraProtocolParameters::Dijkstra(params) = validation_parameters(&set).unwrap()
+        else {
+            panic!("a Dijkstra parameter set");
+        };
+        assert_eq!(params.minfee_a, fee_a);
+        assert_eq!(params.minfee_b, fee_b);
     }
 }
 

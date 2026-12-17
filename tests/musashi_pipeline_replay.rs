@@ -213,13 +213,15 @@ fn sub_transactions<'a>(
         .collect()
 }
 
-/// A sub transaction with the facts it copies from the block transaction that
-/// lists it.
-fn multi_era_sub<'a>(
-    sub: &'a dijkstra::SubTransaction<'a>,
-    top: &dijkstra::BlockTransaction<'a>,
-) -> MultiEraTx<'a> {
-    MultiEraTx::from_dijkstra_sub(sub, &dijkstra::Tx::from(top.clone()))
+/// Runs `f` on a sub transaction paired with the block transaction that lists
+/// it.
+fn with_multi_era_sub<R>(
+    sub: &dijkstra::SubTransaction<'_>,
+    top: &dijkstra::BlockTransaction<'_>,
+    f: impl FnOnce(&MultiEraTx<'_>) -> R,
+) -> R {
+    let parent = dijkstra::Tx::from(top.clone());
+    f(&MultiEraTx::from_dijkstra_sub(sub, &parent))
 }
 
 /// The hash of a sub transaction, which is the hash of its body's bytes.
@@ -1070,7 +1072,7 @@ fn paid_to(block: &MultiEraBlock, address: &str) -> Vec<(Hash<32>, usize, u64)> 
 
     let subs = sub_transactions(block)
         .into_iter()
-        .flat_map(|(index, top, _, sub)| paid(&multi_era_sub(sub, top), index))
+        .flat_map(|(index, top, _, sub)| with_multi_era_sub(sub, top, |tx| paid(tx, index)))
         .collect::<Vec<_>>();
 
     top_level.into_iter().chain(subs).collect()
@@ -1093,11 +1095,12 @@ fn minibf_address_routes_count_each_sub_transaction() {
             .iter()
             .filter(|(_, top, _, _)| top.success)
             .flat_map(|(_, top, _, sub)| {
-                multi_era_sub(sub, top)
-                    .produces()
-                    .into_iter()
-                    .map(|(_, output)| output.address().unwrap().to_string())
-                    .collect::<Vec<_>>()
+                with_multi_era_sub(sub, top, |tx| {
+                    tx.produces()
+                        .into_iter()
+                        .map(|(_, output)| output.address().unwrap().to_string())
+                        .collect::<Vec<_>>()
+                })
             })
             .collect();
 
@@ -1211,17 +1214,18 @@ fn minibf_block_routes_count_each_sub_transaction() {
         let by_subs: Vec<(Hash<32>, String, u64)> = subs
             .iter()
             .flat_map(|(_, top, _, sub)| {
-                let tx = multi_era_sub(sub, top);
-                tx.produces()
-                    .into_iter()
-                    .map(|(_, output)| {
-                        (
-                            tx.hash(),
-                            output.address().unwrap().to_string(),
-                            output.value().coin(),
-                        )
-                    })
-                    .collect::<Vec<_>>()
+                with_multi_era_sub(sub, top, |tx| {
+                    tx.produces()
+                        .into_iter()
+                        .map(|(_, output)| {
+                            (
+                                tx.hash(),
+                                output.address().unwrap().to_string(),
+                                output.value().coin(),
+                            )
+                        })
+                        .collect::<Vec<_>>()
+                })
             })
             .collect();
 
@@ -1433,7 +1437,7 @@ fn outputs_by_ref(block: &MultiEraBlock) -> HashMap<TxoRef, (String, u64)> {
 
     let subs = sub_transactions(block)
         .into_iter()
-        .flat_map(|(_, top, _, sub)| entry(&multi_era_sub(sub, top)));
+        .flat_map(|(_, top, _, sub)| with_multi_era_sub(sub, top, entry));
 
     block.txs().iter().flat_map(entry).chain(subs).collect()
 }
