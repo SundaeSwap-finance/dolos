@@ -4313,7 +4313,7 @@ dependencies = [
 [[package]]
 name = "pallas"
 version = "1.5.2"
-source = "git+https://github.com/SundaeSwap-finance/pallas?rev=ad8702077c772992483d0830796b7c1661aadc9c#ad8702077c772992483d0830796b7c1661aadc9c"
+source = "git+https://github.com/SundaeSwap-finance/pallas?rev=a4b837f98b5a01b7af76e1b9255fad1de4b1369e#a4b837f98b5a01b7af76e1b9255fad1de4b1369e"
 dependencies = [
  "pallas-addresses",
  "pallas-codec",
@@ -4332,7 +4332,7 @@ dependencies = [
 [[package]]
 name = "pallas-addresses"
 version = "1.5.2"
-source = "git+https://github.com/SundaeSwap-finance/pallas?rev=ad8702077c772992483d0830796b7c1661aadc9c#ad8702077c772992483d0830796b7c1661aadc9c"
+source = "git+https://github.com/SundaeSwap-finance/pallas?rev=a4b837f98b5a01b7af76e1b9255fad1de4b1369e#a4b837f98b5a01b7af76e1b9255fad1de4b1369e"
 dependencies = [
  "base58",
  "bech32 0.11.1",
@@ -4347,7 +4347,7 @@ dependencies = [
 [[package]]
 name = "pallas-codec"
 version = "1.5.2"
-source = "git+https://github.com/SundaeSwap-finance/pallas?rev=ad8702077c772992483d0830796b7c1661aadc9c#ad8702077c772992483d0830796b7c1661aadc9c"
+source = "git+https://github.com/SundaeSwap-finance/pallas?rev=a4b837f98b5a01b7af76e1b9255fad1de4b1369e#a4b837f98b5a01b7af76e1b9255fad1de4b1369e"
 dependencies = [
  "hex",
  "minicbor 0.26.4",
@@ -4358,7 +4358,7 @@ dependencies = [
 [[package]]
 name = "pallas-configs"
 version = "1.5.2"
-source = "git+https://github.com/SundaeSwap-finance/pallas?rev=ad8702077c772992483d0830796b7c1661aadc9c#ad8702077c772992483d0830796b7c1661aadc9c"
+source = "git+https://github.com/SundaeSwap-finance/pallas?rev=a4b837f98b5a01b7af76e1b9255fad1de4b1369e#a4b837f98b5a01b7af76e1b9255fad1de4b1369e"
 dependencies = [
  "base64 0.22.1",
  "num-rational",
@@ -4373,7 +4373,7 @@ dependencies = [
 [[package]]
 name = "pallas-crypto"
 version = "1.5.2"
-source = "git+https://github.com/SundaeSwap-finance/pallas?rev=ad8702077c772992483d0830796b7c1661aadc9c#ad8702077c772992483d0830796b7c1661aadc9c"
+source = "git+https://github.com/SundaeSwap-finance/pallas?rev=a4b837f98b5a01b7af76e1b9255fad1de4b1369e#a4b837f98b5a01b7af76e1b9255fad1de4b1369e"
 dependencies = [
  "cryptoxide 0.4.4",
  "ed25519-dalek 3.0.0",
@@ -4387,7 +4387,7 @@ dependencies = [
 [[package]]
 name = "pallas-hardano"
 version = "1.5.2"
-source = "git+https://github.com/SundaeSwap-finance/pallas?rev=ad8702077c772992483d0830796b7c1661aadc9c#ad8702077c772992483d0830796b7c1661aadc9c"
+source = "git+https://github.com/SundaeSwap-finance/pallas?rev=a4b837f98b5a01b7af76e1b9255fad1de4b1369e#a4b837f98b5a01b7af76e1b9255fad1de4b1369e"
 dependencies = [
  "binary-layout",
  "hex",
@@ -4407,7 +4407,7 @@ dependencies = [
 [[package]]
 name = "pallas-network"
 version = "1.5.2"
-source = "git+https://github.com/SundaeSwap-finance/pallas?rev=ad8702077c772992483d0830796b7c1661aadc9c#ad8702077c772992483d0830796b7c1661aadc9c"
+source = "git+https://github.com/SundaeSwap-finance/pallas?rev=a4b837f98b5a01b7af76e1b9255fad1de4b1369e#a4b837f98b5a01b7af76e1b9255fad1de4b1369e"
 dependencies = [
  "byteorder",
  "hex",
@@ -4424,7 +4424,7 @@ dependencies = [
 [[package]]
 name = "pallas-network2"
 version = "1.5.2"
-source = "git+https://github.com/SundaeSwap-finance/pallas?rev=ad8702077c772992483d0830796b7c1661aadc9c#ad8702077c772992483d0830796b7c1661aadc9c"
+source = "git+https://github.com/SundaeSwap-finance/pallas?rev=a4b837f98b5a01b7af76e1b9255fad1de4b1369e#a4b837f98b5a01b7af76e1b9255fad1de4b1369e"
 dependencies = [
  "byteorder",
  "chrono",
@@ -4443,7 +4443,7 @@ dependencies = [
 [[package]]
 name = "pallas-primitives"
 version = "1.5.2"
-source = "git+https://github.com/SundaeSwap-finance/pallas?rev=ad8702077c772992483d0830796b7c1661aadc9c#ad8702077c772992483d0830796b7c1661aadc9c"
+source = "git+https://github.com/SundaeSwap-finance/pallas?rev=a4b837f98b5a01b7af76e1b9255fad1de4b1369e#a4b837f98b5a01b7af76e1b9255fad1de4b1369e"
 dependencies = [
  "hex",
  "num-bigint",
@@ -4456,7 +4456,7 @@ dependencies = [
 [[package]]
 name = "pallas-traverse"
 version = "1.5.2"
-source = "git+https://github.com/SundaeSwap-finance/pallas?rev=ad8702077c772992483d0830796b7c1661aadc9c#ad8702077c772992483d0830796b7c1661aadc9c"
+source = "git+https://github.com/SundaeSwap-finance/pallas?rev=a4b837f98b5a01b7af76e1b9255fad1de4b1369e#a4b837f98b5a01b7af76e1b9255fad1de4b1369e"
 dependencies = [
  "hex",
  "itertools 0.14.0",
@@ -4472,7 +4472,7 @@ dependencies = [
 [[package]]
 name = "pallas-txbuilder"
 version = "1.5.2"
-source = "git+https://github.com/SundaeSwap-finance/pallas?rev=ad8702077c772992483d0830796b7c1661aadc9c#ad8702077c772992483d0830796b7c1661aadc9c"
+source = "git+https://github.com/SundaeSwap-finance/pallas?rev=a4b837f98b5a01b7af76e1b9255fad1de4b1369e#a4b837f98b5a01b7af76e1b9255fad1de4b1369e"
 dependencies = [
  "hex",
  "pallas-addresses",
@@ -4488,7 +4488,7 @@ dependencies = [
 [[package]]
 name = "pallas-utxorpc"
 version = "1.5.2"
-source = "git+https://github.com/SundaeSwap-finance/pallas?rev=ad8702077c772992483d0830796b7c1661aadc9c#ad8702077c772992483d0830796b7c1661aadc9c"
+source = "git+https://github.com/SundaeSwap-finance/pallas?rev=a4b837f98b5a01b7af76e1b9255fad1de4b1369e#a4b837f98b5a01b7af76e1b9255fad1de4b1369e"
 dependencies = [
  "pallas-codec",
  "pallas-crypto",
@@ -4503,7 +4503,7 @@ dependencies = [
 [[package]]
 name = "pallas-validate"
 version = "1.5.2"
-source = "git+https://github.com/SundaeSwap-finance/pallas?rev=ad8702077c772992483d0830796b7c1661aadc9c#ad8702077c772992483d0830796b7c1661aadc9c"
+source = "git+https://github.com/SundaeSwap-finance/pallas?rev=a4b837f98b5a01b7af76e1b9255fad1de4b1369e#a4b837f98b5a01b7af76e1b9255fad1de4b1369e"
 dependencies = [
  "amaru-kernel",
  "amaru-uplc 0.1.0",
