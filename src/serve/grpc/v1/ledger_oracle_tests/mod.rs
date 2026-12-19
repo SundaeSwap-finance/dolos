@@ -1229,7 +1229,7 @@ fn record_txs(record: &Record) -> Vec<(TxName, MultiEraTx<'_>)> {
 
 /// A transaction and each of its sub transactions, by name.
 fn named_txs(tx: MultiEraTx<'_>) -> Vec<(TxName, MultiEraTx<'_>)> {
-    let subs = tx.sub_transactions();
+    let subs = dolos_core::copied_sub_transactions(&tx);
     let mut named = vec![(TxName::Top(*tx.hash()), tx)];
     named.extend(subs.into_iter().map(|sub| (TxName::Sub(*sub.hash()), sub)));
     named

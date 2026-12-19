@@ -203,8 +203,9 @@ fn resolve_archive_inputs<A: dolos_core::ArchiveStore>(
         };
         let mut wanted: HashMap<TxHash, Vec<TxoRef>> = HashMap::new();
         for (hash, refs, range) in located {
-            let found =
-                range.and_then(|range| dolos_core::tx_in_range(&bytes, &range, hash.as_ref()));
+            let found = range
+                .and_then(|range| dolos_core::tx_in_range(&bytes, &range, hash.as_ref()))
+                .and_then(|top| dolos_core::tx_in([top], hash.as_ref()));
             let Some((_, tx)) = found else {
                 wanted.insert(hash, refs);
                 continue;

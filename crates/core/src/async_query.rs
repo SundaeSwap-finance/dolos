@@ -1,6 +1,5 @@
 use std::{
     collections::{HashMap, HashSet},
-    convert::Infallible,
     sync::Arc,
 };
 
@@ -34,9 +33,9 @@ pub struct BlockRefMeta {
 
 /// Calls `f` on each sub transaction of `tx` and then on `tx`, the order in
 /// which the ledger applies them.
-pub fn for_each_applied_tx<'b, E>(
-    tx: &MultiEraTx<'b>,
-    mut f: impl FnMut(&MultiEraTx<'b>) -> Result<(), E>,
+pub fn for_each_applied_tx<E>(
+    tx: &MultiEraTx<'_>,
+    mut f: impl FnMut(&MultiEraTx<'_>) -> Result<(), E>,
 ) -> Result<(), E> {
     for sub in tx.sub_transactions() {
         f(&sub)?;
@@ -45,16 +44,27 @@ pub fn for_each_applied_tx<'b, E>(
     f(tx)
 }
 
+/// The sub transactions of `tx`, read from a copy of `tx` so that they keep
+/// the lifetime of `tx`.
+pub fn copied_sub_transactions<'b>(tx: &MultiEraTx<'b>) -> Vec<MultiEraTx<'b>> {
+    match tx.sub_transactions().is_empty() {
+        true => vec![],
+        false => tx.clone().into_sub_transactions(),
+    }
+}
+
 /// Each transaction of a block in the order the ledger applies them, paired
 /// with the index of the top level transaction that lists it.
 pub fn applied_txs<'b>(block: &'b MultiEraBlock<'_>) -> Vec<(TxOrder, MultiEraTx<'b>)> {
     let mut applied = vec![];
 
     for (index, tx) in block.txs().into_iter().enumerate() {
-        let Ok(()) = for_each_applied_tx(&tx, |tx| {
-            applied.push((index, tx.clone()));
-            Ok::<_, Infallible>(())
-        });
+        applied.extend(
+            copied_sub_transactions(&tx)
+                .into_iter()
+                .map(|sub| (index, sub)),
+        );
+        applied.push((index, tx));
     }
 
     applied
@@ -66,7 +76,7 @@ pub fn tx_by_hash<'b>(
     block: &'b MultiEraBlock<'_>,
     hash: &[u8],
 ) -> Option<(TxOrder, MultiEraTx<'b>)> {
-    tx_in(&block.txs(), hash)
+    tx_in(block.txs(), hash)
 }
 
 /// The bytes of the transaction of a block whose hash is the one given, a sub
@@ -93,31 +103,38 @@ pub fn tx_cbor_by_hash(block: &MultiEraBlock<'_>, hash: &[u8]) -> Option<TxCbor>
 
 /// The transaction of `txs` whose hash is the one given, a sub transaction
 /// included, with the index of the top level transaction that holds it.
-pub fn tx_in<'b>(txs: &[MultiEraTx<'b>], hash: &[u8]) -> Option<(TxOrder, MultiEraTx<'b>)> {
-    txs.iter().enumerate().find_map(|(index, tx)| {
-        let found = for_each_applied_tx(tx, |tx| match tx.hash().as_slice() == hash {
-            true => Err(tx.clone()),
-            false => Ok(()),
-        });
-        found.err().map(|tx| (index, tx))
+pub fn tx_in<'b>(
+    txs: impl IntoIterator<Item = MultiEraTx<'b>>,
+    hash: &[u8],
+) -> Option<(TxOrder, MultiEraTx<'b>)> {
+    txs.into_iter().enumerate().find_map(|(index, tx)| {
+        let sub = tx
+            .sub_transactions()
+            .iter()
+            .position(|sub| sub.hash().as_slice() == hash);
+
+        match sub {
+            Some(sub) => tx.into_sub_transactions().into_iter().nth(sub),
+            None => (tx.hash().as_slice() == hash).then_some(tx),
+        }
+        .map(|tx| (index, tx))
     })
 }
 
 /// The top level transaction the bytes `range` of the Dijkstra block `block`
-/// span, with its transaction whose hash is `hash`, a sub transaction
-/// included.
-pub fn tx_in_range<'b>(
-    block: &'b [u8],
-    range: &TxRange,
-    hash: &[u8],
-) -> Option<(MultiEraTx<'b>, MultiEraTx<'b>)> {
+/// span, when it applies a transaction whose hash is `hash`, a sub
+/// transaction included.
+pub fn tx_in_range<'b>(block: &'b [u8], range: &TxRange, hash: &[u8]) -> Option<MultiEraTx<'b>> {
     let Outcome::Matched(Era::Dijkstra) = probe::block_era(block) else {
         return None;
     };
     let bytes = block.get(range.start as usize..range.end as usize)?;
     let tx = MultiEraTx::decode_for_era(Era::Dijkstra, bytes).ok()?;
-    let (_, applied) = tx_in(std::slice::from_ref(&tx), hash)?;
-    Some((tx, applied))
+    let applies = for_each_applied_tx(&tx, |tx| match tx.hash().as_slice() == hash {
+        true => Err(()),
+        false => Ok(()),
+    });
+    applies.is_err().then_some(tx)
 }
 
 /// Maximum number of metadata entries, including misses, retained between

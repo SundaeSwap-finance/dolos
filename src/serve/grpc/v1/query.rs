@@ -1148,7 +1148,7 @@ where
                 range.and_then(|range| dolos_core::tx_in_range(&block_bytes, &range, &tx_hash));
 
             let (native_bytes, mapped, (slot, hash, height)) = match located {
-                Some((tx, _)) => {
+                Some(tx) => {
                     let header = MultiEraHeader::decode_from_block(&block_bytes)
                         .map_err(|e| Status::internal(format!("failed to decode header: {e}")))?;
                     let context = BlockContext::for_lone_tx(domain.clone(), &tx);

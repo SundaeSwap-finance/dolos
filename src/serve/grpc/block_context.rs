@@ -91,7 +91,7 @@ impl<'b> BlockTxs<'b> {
     /// The transactions of `block`, each hashed once by `hash`.
     fn hashed_by(
         block: &'b MultiEraBlock<'_>,
-        mut hash: impl FnMut(&MultiEraTx<'b>) -> Hash<32>,
+        mut hash: impl FnMut(&MultiEraTx<'_>) -> Hash<32>,
     ) -> Self {
         let txs = block.txs();
         let mut applied = Vec::new();
@@ -121,17 +121,22 @@ impl<'b> BlockTxs<'b> {
         self.applied.iter().map(|x| (x.index, &x.hash))
     }
 
-    /// The transaction `applied` names.
-    fn tx_at(&self, applied: &AppliedTx) -> Option<MultiEraTx<'b>> {
+    /// Calls `f` on the transaction `applied` names.
+    fn with_tx_at<R>(
+        &self,
+        applied: &AppliedTx,
+        f: impl FnOnce(&MultiEraTx<'_>) -> R,
+    ) -> Option<R> {
+        let mut f = Some(f);
         let mut step = 0;
         let found = dolos_core::for_each_applied_tx(self.txs.get(applied.index)?, |tx| {
             if step == applied.step {
-                return Err(tx.clone());
+                return Err(f.take().map(|f| f(tx)));
             }
             step += 1;
             Ok(())
         });
-        found.err()
+        found.err().flatten()
     }
 
     /// The top level transaction at `index` of the block.
@@ -146,11 +151,16 @@ impl<'b> BlockTxs<'b> {
     /// included.
     pub(super) fn applied(&self, hash: &[u8]) -> Option<TxOfBlock<'_, 'b>> {
         let applied = self.applied.iter().find(|x| x.hash.as_slice() == hash)?;
-        let tx = self.tx_at(applied)?;
-        Some(TxOfBlock {
-            block: self,
-            tx: Cow::Owned(tx),
-        })
+        let top = self.txs.get(applied.index)?;
+        let tx = match self.with_tx_at(applied, |tx| tx.as_dijkstra_sub().is_some())? {
+            true => Cow::Owned(
+                dolos_core::copied_sub_transactions(top)
+                    .into_iter()
+                    .nth(applied.step)?,
+            ),
+            false => Cow::Borrowed(top),
+        };
+        Some(TxOfBlock { block: self, tx })
     }
 }
 
@@ -167,13 +177,18 @@ fn made_among(block: &BlockTxs<'_>, named: &HashSet<TxoRef>) -> UtxoMap {
     let makers: HashSet<_> = named.iter().map(|(hash, _)| *hash).collect();
     let mut made = UtxoMap::new();
     for applied in block.applied.iter().filter(|x| makers.contains(&x.hash)) {
-        let Some(tx) = block.tx_at(applied) else {
+        let Some(produced) = block.with_tx_at(applied, |tx| {
+            tx.produces()
+                .into_iter()
+                .map(|(i, output)| (i, output.encode()))
+                .collect::<Vec<_>>()
+        }) else {
             continue;
         };
-        for (i, output) in tx.produces() {
+        for (i, output) in produced {
             let made_ref = (applied.hash, i as u32);
             if named.contains(&made_ref) {
-                made.insert(made_ref, (block.era, output.encode()));
+                made.insert(made_ref, (block.era, output));
             }
         }
     }

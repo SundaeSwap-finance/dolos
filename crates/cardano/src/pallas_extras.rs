@@ -1221,7 +1221,7 @@ mod treasury_donation_tests {
     fn dijkstra_sub(sub: &str) -> MultiEraTx<'static> {
         let body = "a40081825820000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f00018002001781";
         dijkstra_tx(&format!("84{body}{sub}a0f6f5"))
-            .sub_transactions()
+            .into_sub_transactions()
             .remove(0)
     }
 

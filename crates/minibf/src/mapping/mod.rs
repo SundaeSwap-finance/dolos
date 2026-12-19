@@ -2981,7 +2981,7 @@ mod required_signers_tests {
         ]))));
         let tx = MultiEraTx::decode_for_era(Era::Dijkstra, &cbor)
             .unwrap()
-            .sub_transactions()
+            .into_sub_transactions()
             .remove(0);
 
         assert_eq!(served(&tx), Ok(vec![key_hash(4).to_string()]));
@@ -2995,7 +2995,7 @@ mod required_signers_tests {
         ]))));
         let tx = MultiEraTx::decode_for_era(Era::Dijkstra, &cbor)
             .unwrap()
-            .sub_transactions()
+            .into_sub_transactions()
             .remove(0);
 
         assert_eq!(served(&tx), Err(key_hash(8).to_string()));

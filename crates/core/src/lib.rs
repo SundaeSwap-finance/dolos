@@ -200,7 +200,7 @@ impl<'a> TryFrom<&'a TxCbor> for MultiEraTx<'a> {
             }
             TxCbor::DijkstraSub { top, index } => MultiEraTx::decode_for_era(Era::Dijkstra, top)
                 .map_err(Error::invalid_cbor)?
-                .sub_transactions()
+                .into_sub_transactions()
                 .into_iter()
                 .nth(*index)
                 .ok_or_else(|| Error::invalid_cbor(format!("no sub transaction at {index}"))),
