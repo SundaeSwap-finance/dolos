@@ -231,8 +231,8 @@ readme = "README.md"
 authors = ["TxPipe <hello@txpipe.io>"]
 
 [workspace.dependencies]
-pallas-validate = { git = "https://github.com/SundaeSwap-finance/pallas", rev = "93f948bcae826e511dc1309b379a9a112eacbb83", features = ["phase2", "unstable"] }
-pallas = { git = "https://github.com/SundaeSwap-finance/pallas", rev = "93f948bcae826e511dc1309b379a9a112eacbb83", features = ["hardano", "phase2", "unstable", "network2"] }
+pallas-validate = { git = "https://github.com/SundaeSwap-finance/pallas", rev = "37fb5a27ccb8bad25376c306919691f8b4ce6421", features = ["phase2", "unstable"] }
+pallas = { git = "https://github.com/SundaeSwap-finance/pallas", rev = "37fb5a27ccb8bad25376c306919691f8b4ce6421", features = ["hardano", "phase2", "unstable", "network2"] }
 # pallas = { version = "1.3.0", features = ["hardano", "phase2", "unstable"] }
 # pallas = { git = "https://github.com/txpipe/pallas.git", rev = "a7b5a86", features = ["hardano", "phase2", "unstable"] }
 # pallas = { path = "../pallas/pallas", features = ["hardano", "phase2", "unstable"] }
@@ -283,17 +283,17 @@ tracing-opentelemetry = "0.33"
 minicbor = { version = "0.26", features = ["std"] }
 
 [patch.crates-io]
-pallas = { git = "https://github.com/SundaeSwap-finance/pallas", rev = "93f948bcae826e511dc1309b379a9a112eacbb83" }
-pallas-addresses = { git = "https://github.com/SundaeSwap-finance/pallas", rev = "93f948bcae826e511dc1309b379a9a112eacbb83" }
-pallas-codec = { git = "https://github.com/SundaeSwap-finance/pallas", rev = "93f948bcae826e511dc1309b379a9a112eacbb83" }
-pallas-configs = { git = "https://github.com/SundaeSwap-finance/pallas", rev = "93f948bcae826e511dc1309b379a9a112eacbb83" }
-pallas-crypto = { git = "https://github.com/SundaeSwap-finance/pallas", rev = "93f948bcae826e511dc1309b379a9a112eacbb83" }
-pallas-network = { git = "https://github.com/SundaeSwap-finance/pallas", rev = "93f948bcae826e511dc1309b379a9a112eacbb83" }
-pallas-primitives = { git = "https://github.com/SundaeSwap-finance/pallas", rev = "93f948bcae826e511dc1309b379a9a112eacbb83" }
-pallas-traverse = { git = "https://github.com/SundaeSwap-finance/pallas", rev = "93f948bcae826e511dc1309b379a9a112eacbb83" }
-pallas-txbuilder = { git = "https://github.com/SundaeSwap-finance/pallas", rev = "93f948bcae826e511dc1309b379a9a112eacbb83" }
-pallas-utxorpc = { git = "https://github.com/SundaeSwap-finance/pallas", rev = "93f948bcae826e511dc1309b379a9a112eacbb83" }
-pallas-validate = { git = "https://github.com/SundaeSwap-finance/pallas", rev = "93f948bcae826e511dc1309b379a9a112eacbb83" }
+pallas = { git = "https://github.com/SundaeSwap-finance/pallas", rev = "37fb5a27ccb8bad25376c306919691f8b4ce6421" }
+pallas-addresses = { git = "https://github.com/SundaeSwap-finance/pallas", rev = "37fb5a27ccb8bad25376c306919691f8b4ce6421" }
+pallas-codec = { git = "https://github.com/SundaeSwap-finance/pallas", rev = "37fb5a27ccb8bad25376c306919691f8b4ce6421" }
+pallas-configs = { git = "https://github.com/SundaeSwap-finance/pallas", rev = "37fb5a27ccb8bad25376c306919691f8b4ce6421" }
+pallas-crypto = { git = "https://github.com/SundaeSwap-finance/pallas", rev = "37fb5a27ccb8bad25376c306919691f8b4ce6421" }
+pallas-network = { git = "https://github.com/SundaeSwap-finance/pallas", rev = "37fb5a27ccb8bad25376c306919691f8b4ce6421" }
+pallas-primitives = { git = "https://github.com/SundaeSwap-finance/pallas", rev = "37fb5a27ccb8bad25376c306919691f8b4ce6421" }
+pallas-traverse = { git = "https://github.com/SundaeSwap-finance/pallas", rev = "37fb5a27ccb8bad25376c306919691f8b4ce6421" }
+pallas-txbuilder = { git = "https://github.com/SundaeSwap-finance/pallas", rev = "37fb5a27ccb8bad25376c306919691f8b4ce6421" }
+pallas-utxorpc = { git = "https://github.com/SundaeSwap-finance/pallas", rev = "37fb5a27ccb8bad25376c306919691f8b4ce6421" }
+pallas-validate = { git = "https://github.com/SundaeSwap-finance/pallas", rev = "37fb5a27ccb8bad25376c306919691f8b4ce6421" }
 
 [workspace.metadata.release]
 push = false
